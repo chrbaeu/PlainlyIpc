@@ -1,15 +1,16 @@
 ﻿using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using System.Threading;
 
 namespace PlainlyIpc.SourceGenerator;
 
-[Generator]
-public class ProxyClassCreator : IIncrementalGenerator
+[Generator(LanguageNames.CSharp)]
+public sealed class ProxyClassCreator : IIncrementalGenerator
 {
     private sealed record ProxyMethodDefinition(string Name, string ReturnType, IReadOnlyList<string> Generics,
         IReadOnlyList<(string Type, string Name, bool IsParams)> Parameters);
 
-    private sealed record ProxyClassDefinition(string FullNamespace, string InterfaceTypeName, string ClassName,
+    private sealed record ProxyClassDefinition(string FullNamespace, string InterfaceNamespace, string InterfaceTypeName, string ClassName,
         string Accessibility, bool IsPartialClass, IReadOnlyList<ProxyMethodDefinition> Methods);
 
     private static readonly SymbolDisplayFormat fullyQualifiedFormat = new(
@@ -51,7 +52,11 @@ public class ProxyClassCreator : IIncrementalGenerator
         context.RegisterSourceOutput(proxyTargets, Generate);
     }
 
-    private static bool Predicate(SyntaxNode node, CancellationToken token) => true;
+    private static bool Predicate(SyntaxNode node, CancellationToken token)
+    {
+        _ = token;
+        return node is TypeDeclarationSyntax typeDeclaration && typeDeclaration.AttributeLists.Count > 0;
+    }
 
     private static ProxyClassDefinition? Transform(GeneratorAttributeSyntaxContext syntaxContext, CancellationToken token)
     {
@@ -62,11 +67,10 @@ public class ProxyClassCreator : IIncrementalGenerator
         if (!isClass && !isInterface) { return null; }
         if (isClass && namedTypeSymbol.Interfaces.Length == 0) { return null; }
 
-        var fullTypeName = GetFullTypeString(namedTypeSymbol);
-        var lastDot = fullTypeName.LastIndexOf('.');
-        var fullNamespace = lastDot >= 0 ? fullTypeName[..lastDot] : string.Empty;
         var interfaceTypeSymbol = isClass ? namedTypeSymbol.Interfaces.First() : namedTypeSymbol;
-        var interfaceTypeName = GetFullTypeString(interfaceTypeSymbol);
+        var fullNamespace = namedTypeSymbol.ContainingNamespace.IsGlobalNamespace ? string.Empty : namedTypeSymbol.ContainingNamespace.ToDisplayString();
+        var interfaceNamespace = interfaceTypeSymbol.ContainingNamespace.IsGlobalNamespace ? string.Empty : interfaceTypeSymbol.ContainingNamespace.ToDisplayString();
+        var interfaceTypeName = interfaceTypeSymbol.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
         string className;
         if (isClass)
         {
@@ -100,18 +104,24 @@ public class ProxyClassCreator : IIncrementalGenerator
             var parameters = methodSymbol.Parameters.Select(x => (Type: GetFullTypeString(x.Type), x.Name, x.IsParams)).ToArray();
             proxyMethods.Add(new(methodSymbol.Name, returnType, generics, parameters));
         }
-        return new ProxyClassDefinition(fullNamespace, interfaceTypeName, className, accessibility, isClass, proxyMethods);
+        return new ProxyClassDefinition(fullNamespace, interfaceNamespace, interfaceTypeName, className, accessibility, isClass, proxyMethods);
     }
 
     private static void Generate(SourceProductionContext context, ProxyClassDefinition proxyTarget)
     {
-        var builder = new RemoteProxyClassBuilder(proxyTarget.FullNamespace, proxyTarget.ClassName,
-            proxyTarget.InterfaceTypeName, proxyTarget.IsPartialClass, proxyTarget.Accessibility);
+        var builder = new RemoteProxyClassBuilder(proxyTarget.FullNamespace, proxyTarget.InterfaceNamespace,
+            proxyTarget.InterfaceTypeName, proxyTarget.ClassName, proxyTarget.IsPartialClass, proxyTarget.Accessibility);
         foreach (var method in proxyTarget.Methods)
         {
             builder.AddRemoteCall(method.Name, method.ReturnType, method.Generics, method.Parameters);
         }
-        context.AddSource($"{proxyTarget.ClassName}.g.cs", builder.ToString());
+        context.AddSource(GetHintName(proxyTarget), builder.ToString());
+    }
+
+    private static string GetHintName(ProxyClassDefinition proxyTarget)
+    {
+        var prefix = string.IsNullOrWhiteSpace(proxyTarget.FullNamespace) ? proxyTarget.ClassName : $"{proxyTarget.FullNamespace}.{proxyTarget.ClassName}";
+        return $"{prefix.Replace('<', '_').Replace('>', '_').Replace(',', '_').Replace(' ', '_')}.g.cs";
     }
 
     private static string GetFullTypeString(ISymbol symbol) => symbol.ToDisplayString(fullyQualifiedFormat);

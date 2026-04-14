@@ -26,11 +26,11 @@ public static class RemoteProxyCreator
     }
 
     /// <summary>
-    /// Saves the source code file for a proxy classes for the RPC interfaces to the given folder. 
+    /// Saves the source code file for a proxy class for the RPC interface to the given folder.
     /// </summary>
     /// <typeparam name="TInterface">The RPC interface.</typeparam>
-    /// <param name="outputFolderPath">The output folder Path.</param>
-    /// <param name="fullNamespace">"The namespace."</param>
+    /// <param name="outputFolderPath">The output folder path.</param>
+    /// <param name="fullNamespace">The namespace.</param>
     public static void CreateProxyClass<TInterface>(string outputFolderPath, string fullNamespace)
     {
         var src = CreateProxyClass<TInterface>(fullNamespace);
@@ -38,17 +38,23 @@ public static class RemoteProxyCreator
     }
 
     /// <summary>
-    /// Creates the source code for a proxy classes for the RPC interfaces. 
+    /// Creates the source code for a proxy class for the RPC interface.
     /// </summary>
     /// <typeparam name="TInterface">The RPC interface.</typeparam>
-    /// <param name="fullNamespace">"The namespace."</param>
-    /// <param name="asPartialClass">"Flag that indicates if a partial class should be created."</param>
+    /// <param name="fullNamespace">The namespace.</param>
+    /// <param name="asPartialClass">Flag that indicates whether a partial class should be created.</param>
     /// <returns>The source code for the proxy class.</returns>
     public static string CreateProxyClass<TInterface>(string fullNamespace, bool asPartialClass = false)
     {
         var interfaceType = typeof(TInterface);
         var className = GetProxyClassName<TInterface>();
-        RemoteProxyClassBuilder builder = new(fullNamespace, className, GetTypeDefinition(interfaceType), asPartialClass, "public");
+        var interfaceNamespace = interfaceType.Namespace ?? string.Empty;
+        var interfaceTypeName = GetTypeDefinition(interfaceType);
+        if (!string.IsNullOrWhiteSpace(interfaceNamespace) && interfaceTypeName.StartsWith(interfaceNamespace + ".", StringComparison.Ordinal))
+        {
+            interfaceTypeName = interfaceTypeName.Substring(interfaceNamespace.Length + 1);
+        }
+        RemoteProxyClassBuilder builder = new(fullNamespace, interfaceNamespace, interfaceTypeName, className, asPartialClass, "public");
         foreach (var method in interfaceType.GetMethods())
         {
             string methodName = method.Name;

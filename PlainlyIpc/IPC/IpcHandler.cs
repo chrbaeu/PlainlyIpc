@@ -135,7 +135,7 @@ public sealed class IpcHandler : IIpcHandler
         foreach (var item in tcsDict.ToList())
         {
             tcsDict.Remove(item.Key);
-            item.Value?.TrySetException(new ObjectDisposedException($"RemoteExecuter is disposed!"));
+            item.Value?.TrySetException(new ObjectDisposedException("RemoteExecutor is disposed!"));
         }
         ipcSender.Dispose();
         ipcReceiver.MessageReceived -= Receiver_MessageReceived;
@@ -195,7 +195,7 @@ public sealed class IpcHandler : IIpcHandler
             case RemoteCall remoteCall:
                 if (serviceDict.TryGetValue(remoteCall.InterfaceType, out var serviceInstance))
                 {
-                    RemoteMessage result = await RemoteCallExecuter.Execute(remoteCall, serviceInstance, objectConverter).ConfigureAwait(false);
+                    RemoteMessage result = await RemoteCallExecutor.Execute(remoteCall, serviceInstance, objectConverter).ConfigureAwait(false);
                     await ipcSender.SendRemoteMessageAsync(result.AsBytes()).ConfigureAwait(false);
                 }
                 break;

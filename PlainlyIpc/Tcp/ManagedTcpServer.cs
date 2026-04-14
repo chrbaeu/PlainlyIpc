@@ -3,7 +3,7 @@
 namespace PlainlyIpc.Tcp;
 
 /// <summary>
-/// TCP server based on the ManagedTcpLister that implements the IDataHandler interface.
+/// TCP server based on the ManagedTcpListener that implements the IDataHandler interface.
 /// </summary>
 internal sealed class ManagedTcpServer : IDataHandler
 {

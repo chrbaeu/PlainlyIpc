@@ -4,7 +4,7 @@
 //namespace PlainlyIpc.Converter;
 
 ///// <summary>
-///// Newtonsoft.Json based IObjectConverter implentation.
+///// Newtonsoft.Json based IObjectConverter implementation.
 ///// </summary>
 //public sealed class NewtonsoftJsonObjectConverter : IObjectConverter
 //{

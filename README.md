@@ -50,9 +50,9 @@ The `IpcHandler` offers the features of `IIpcSender` and `IIpcReceiver` as well 
 ```csharp
 void RegisterService(Type type, object service);
 void RegisterService<TIService>(TIService service) where TIService : notnull;
-Task<TResult> ExecuteRemote<TIRemnoteService, TResult>(Expression<Func<TIRemnoteService, Task<TResult>>> func);
-Task<TResult> ExecuteRemote<TIRemnoteService, TResult>(Expression<Func<TIRemnoteService, TResult>> func);
-Task ExecuteRemote<TIRemnoteService>(Expression<Action<TIRemnoteService>> func);
+Task<TResult> ExecuteRemote<TIRemoteService, TResult>(Expression<Func<TIRemoteService, Task<TResult>>> func);
+Task<TResult> ExecuteRemote<TIRemoteService, TResult>(Expression<Func<TIRemoteService, TResult>> func);
+Task ExecuteRemote<TIRemoteService>(Expression<Action<TIRemoteService>> func);
 ```
 
 Minimal example:
@@ -72,7 +72,7 @@ Console.ReadKey();
 ```
 Additional usage examples can be found in the sample project "PlainlyIpcChatDemo" and the tests in the "PlainlyIpcTests" project.
 
-For the easier use of the ExecuteRemote functionality of the `IIpcHandler` you can create proxy classes for RPC interfaces automatically.
+To make the `ExecuteRemote` functionality of `IIpcHandler` easier to use, you can generate proxy classes for RPC interfaces automatically.
 
 With the `RemoteProxyCreator`:
 ```csharp
@@ -85,8 +85,8 @@ public interface IMyRemoteFunctionsInterface {
 	Task MyFunction();
 }
 // Or
-[GenerateProxy] // Generates partial 'MyRemoteFuctionClass' class in 'MyRemoteFuctionClass.g.cs'
-public partial class MyRemoteFuctionClass : IMyRemoteFunctionsInterface {
+[GenerateProxy] // Generates partial 'MyRemoteFunctionClass' class in 'MyRemoteFunctionClass.g.cs'
+public partial class MyRemoteFunctionClass : IMyRemoteFunctionsInterface {
 }
 ```
 
@@ -99,8 +99,8 @@ IObjectConverter objectConverter = new JsonObjectConverter();
 
 The library is developed mainly for ".net8.0" and newer but also supports ".netstandard2.0" and is designed for completely asynchronous IPC and RPC communication. Only the ".netstandard2.0" version has dependencies to other NuGet packages (The packages "System.Memory" and "System.Text.Json" are required to add some functionalities which were introduced in later .NET versions.).
 
-> Warning: PlainlyIPC is still under development. 
+> Warning: PlainlyIpc is still under development. 
 >
-> A version 1.0 will be released as soon as all planed features are implemented and properly tested. Therefore, there may be some breaking changes before the release of version 1.0.
+> A version 1.0 will be released as soon as all planned features are implemented and properly tested. Therefore, there may be some breaking changes before the release of version 1.0.
 
 NuGet: https://www.nuget.org/packages/Chriffizient.PlainlyIpc

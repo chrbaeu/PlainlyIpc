@@ -2,7 +2,7 @@
 
 namespace PlainlyIpc.Rpc;
 
-internal static class RemoteCallExecuter
+internal static class RemoteCallExecutor
 {
     public static async Task<RemoteMessage> Execute(RemoteCall remoteCall, object instance, IObjectConverter objectConverter)
     {

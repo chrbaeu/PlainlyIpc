@@ -1,4 +1,5 @@
 ﻿namespace PlainlyIpc.Internal;
+
 internal static class TaskExtensions
 {
 #if NETSTANDARD

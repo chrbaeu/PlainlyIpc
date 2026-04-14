@@ -23,7 +23,7 @@ public interface IIpcHandler : IIpcSender, IIpcReceiver
     void RegisterService<TIService>(TIService service) where TIService : notnull;
 
     /// <summary>
-    /// Executes a async remote procedure call.
+    /// Executes an asynchronous remote procedure call.
     /// </summary>
     /// <typeparam name="TIRemoteService">The type of the remote interface.</typeparam>
     /// <typeparam name="TResult">The type of the expected result.</typeparam>

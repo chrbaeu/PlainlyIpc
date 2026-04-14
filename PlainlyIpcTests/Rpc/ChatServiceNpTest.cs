@@ -6,26 +6,25 @@ public class ChatServiceNpTest
 {
     private readonly string namedPipeName = ConnectionAddressFactory.GetNamedPipeName();
     private readonly IpcFactory ipcFactory = new();
-    private readonly TaskCompletionSource<bool> tsc = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     [Test]
     public async Task SendMessageTest()
     {
+        TaskCompletionSource<string> tsc = new(TaskCreationOptions.RunContinuationsAsynchronously);
         using IIpcHandler handlerS = await ipcFactory.CreateNamedPipeIpcServer(namedPipeName);
         handlerS.ErrorOccurred += (sender, e) =>
         {
-            tsc.TrySetResult(false);
+            tsc.TrySetException(new InvalidOperationException(e.Message));
         };
-        handlerS.RegisterService<IChatService>(new ChatService(async x =>
+        handlerS.RegisterService<IChatService>(new ChatService(x =>
         {
-            await Assert.That(x).IsEqualTo(TestData.Text);
-            tsc.SetResult(true);
+            tsc.TrySetResult(x);
         }));
 
         using IIpcHandler handlerC = await ipcFactory.CreateNamedPipeIpcClient(namedPipeName);
         await handlerC.ExecuteRemote<IChatService>(x => x.SendMessage(TestData.Text));
 
-        var passed = await tsc.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        await Assert.That(passed).IsTrue();
+        var result = await tsc.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await Assert.That(result).IsEqualTo(TestData.Text);
     }
 }

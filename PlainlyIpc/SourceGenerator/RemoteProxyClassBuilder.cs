@@ -1,6 +1,6 @@
 ﻿namespace PlainlyIpc.SourceGenerator;
 
-internal class RemoteProxyClassBuilder
+internal sealed class RemoteProxyClassBuilder
 {
     private readonly string fullNamespace;
     private readonly string className;
@@ -10,19 +10,20 @@ internal class RemoteProxyClassBuilder
     private readonly List<string> usings = [];
     private readonly List<string> methods = [];
 
-    public RemoteProxyClassBuilder(string fullNamespace, string className, string interfaceType, bool isPartial, string accessibility)
+    public RemoteProxyClassBuilder(string fullNamespace, string interfaceNamespace, string interfaceType, string className, bool isPartial, string accessibility)
     {
         this.fullNamespace = fullNamespace;
         this.className = className;
-        var lastDotIndex = interfaceType.LastIndexOf('.');
-        var interfaceNamespace = interfaceType.Substring(0, lastDotIndex);
-        this.interfaceType = interfaceType.Substring(lastDotIndex + 1);
+        this.interfaceType = interfaceType;
         this.isPartial = isPartial;
         this.accessibility = accessibility;
         usings.Add("System");
         usings.Add("System.Threading.Tasks");
         usings.Add("PlainlyIpc.Interfaces");
-        usings.Add(interfaceNamespace);
+        if (!string.IsNullOrWhiteSpace(interfaceNamespace))
+        {
+            usings.Add(interfaceNamespace);
+        }
     }
 
     public void AddRemoteCall(string methodName, string returnType, IReadOnlyList<string> generics, IReadOnlyList<(string Type, string Name, bool IsParams)> parameters)
@@ -36,7 +37,7 @@ internal class RemoteProxyClassBuilder
 #else
         returnType = returnType.Replace("System.Threading.Tasks.ValueTask", fullTaskName, StringComparison.Ordinal);
 #endif
-        if (returnType.StartsWith(fullTaskName, StringComparison.OrdinalIgnoreCase))
+        if (returnType.StartsWith(fullTaskName, StringComparison.Ordinal))
         {
             isAsync = true;
             if (returnType == fullTaskName)
@@ -93,7 +94,7 @@ internal class RemoteProxyClassBuilder
         return $$"""
             {{string.Join("\n", usings.Select(x => $"using {x};"))}}
 
-            namespace {{fullNamespace}} {
+            {{(string.IsNullOrWhiteSpace(fullNamespace) ? string.Empty : $"namespace {fullNamespace} {{")}}
 
                 {{accessibility}} {{(isPartial ? "partial" : "sealed")}} class {{className}}{{(interfaceType is null ? "" : $" : {interfaceType}")}}
                 {
@@ -109,7 +110,7 @@ internal class RemoteProxyClassBuilder
 
                 }
 
-            }
+            {{(string.IsNullOrWhiteSpace(fullNamespace) ? string.Empty : "}")}}
             """;
     }
 

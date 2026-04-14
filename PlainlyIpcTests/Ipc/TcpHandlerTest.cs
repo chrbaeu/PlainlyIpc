@@ -8,11 +8,11 @@ public class TcpHandlerTest
     private readonly IPEndPoint ipEndPoint = ConnectionAddressFactory.GetIpEndPoint();
     private readonly IpcFactory ipcFactory = new();
     private readonly TaskCompletionSource<bool> tsc = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private readonly TaskCompletionSource<string?> resultTsc = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     [Test]
     public async Task CtoSTest()
     {
+        TaskCompletionSource<string?> resultTsc = new(TaskCreationOptions.RunContinuationsAsynchronously);
         using IIpcHandler handlerS = await ipcFactory.CreateTcpIpcServer(ipEndPoint);
         using IIpcHandler handlerC = await ipcFactory.CreateTcpIpcClient(ipEndPoint);
 
@@ -20,9 +20,9 @@ public class TcpHandlerTest
         {
             tsc.TrySetResult(false);
         };
-        handlerS.MessageReceived += async (sender, e) =>
+        handlerS.MessageReceived += (sender, e) =>
         {
-            resultTsc.SetResult(e.Value?.ToString());
+            resultTsc.TrySetResult(e.Value?.ToString());
         };
 
         await handlerC.SendStringAsync(TestData.Text);
@@ -35,6 +35,7 @@ public class TcpHandlerTest
     [Test]
     public async Task CtoSAndSToCTest()
     {
+        TaskCompletionSource<string?> resultTsc = new(TaskCreationOptions.RunContinuationsAsynchronously);
         using IIpcHandler handlerS = await ipcFactory.CreateTcpIpcServer(ipEndPoint);
         using IIpcHandler handlerC = await ipcFactory.CreateTcpIpcClient(ipEndPoint);
 
@@ -51,9 +52,9 @@ public class TcpHandlerTest
         {
             tsc.TrySetResult(false);
         };
-        handlerC.MessageReceived += async (sender, e) =>
+        handlerC.MessageReceived += (sender, e) =>
         {
-            resultTsc.SetResult(e.Value?.ToString());
+            resultTsc.TrySetResult(e.Value?.ToString());
         };
 
         await handlerC.SendStringAsync(TestData.Text);
@@ -106,6 +107,7 @@ public class TcpHandlerTest
     [Test]
     public async Task ObjectDataTest()
     {
+        TaskCompletionSource<object?> resultTsc = new(TaskCreationOptions.RunContinuationsAsynchronously);
         using IIpcHandler handlerS = await ipcFactory.CreateTcpIpcServer(ipEndPoint);
         using IIpcHandler handlerC = await ipcFactory.CreateTcpIpcClient(ipEndPoint);
 
@@ -115,16 +117,15 @@ public class TcpHandlerTest
         {
             tsc.TrySetResult(false);
         };
-        handlerS.MessageReceived += async (sender, e) =>
+        handlerS.MessageReceived += (sender, e) =>
         {
-            await Assert.That(e.Value).IsEqualTo(rect);
-            tsc.SetResult(true);
+            resultTsc.TrySetResult(e.Value);
         };
 
         await handlerC.SendObjectAsync(rect);
 
-        var passed = await tsc.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        await Assert.That(passed).IsTrue();
+        var result = await resultTsc.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await Assert.That(result).IsEqualTo(rect);
     }
 
     [Test]
@@ -140,9 +141,9 @@ public class TcpHandlerTest
         {
             tsc.TrySetResult(false);
         };
-        handlerS.MessageReceived += async (sender, e) =>
+        handlerS.MessageReceived += (sender, e) =>
         {
-            resultTsc.SetResult((string[]?)e.Value);
+            resultTsc.TrySetResult((string[]?)e.Value);
         };
 
         await handlerC.SendObjectAsync(data);

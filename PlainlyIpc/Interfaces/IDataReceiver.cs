@@ -1,7 +1,7 @@
 ﻿namespace PlainlyIpc.Interfaces;
 
 /// <summary>
-/// Interface for receiving of data.
+/// Interface for receiving data.
 /// </summary>
 public interface IDataReceiver : IDisposable, IConnectionState
 {

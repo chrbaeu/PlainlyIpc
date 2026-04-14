@@ -14,7 +14,7 @@ public enum IpcMessageType : byte
     RawData,
 
     /// <summary>
-    /// A uft-8 encoded string
+    /// A UTF-8 encoded string
     /// </summary>
     StringData,
 

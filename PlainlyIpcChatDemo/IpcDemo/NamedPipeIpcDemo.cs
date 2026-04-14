@@ -7,7 +7,7 @@ internal static class NamedPipeIpcDemo
     /// </summary>
     public static async Task Run(IpcFactory ipcFactory)
     {
-        Console.WriteLine($"Starting NampedPipeIpcChat");
+        Console.WriteLine("Starting NamedPipeIpcChat");
 
         IIpcHandler ipcHandler;
         Console.WriteLine($"Start a new server (y/n)?");

@@ -27,7 +27,7 @@ internal static class Program
             Console.WriteLine(e.Message);
         }
 
-        Console.WriteLine("Chat closed press key to exit app.");
+        Console.WriteLine("Chat closed. Press any key to exit.");
         Console.ReadKey();
     }
 

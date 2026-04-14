@@ -5,16 +5,15 @@ namespace PlainlyIpcTests.NamedPipe;
 public class NamedPipeTest
 {
     private readonly string namedPipeName = ConnectionAddressFactory.GetNamedPipeName();
-    private readonly TaskCompletionSource<bool> tsc = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     [Test]
     public async Task SendAndReceiveData()
     {
+        TaskCompletionSource<byte[]> tsc = new(TaskCreationOptions.RunContinuationsAsynchronously);
         using NamedPipeServer server = new(namedPipeName);
-        server.DataReceived += async (object? sender, DataReceivedEventArgs e) =>
+        server.DataReceived += (object? sender, DataReceivedEventArgs e) =>
         {
-            await Assert.That(e.Data).IsEquivalentTo(Encoding.UTF8.GetBytes(TestData.Text));
-            tsc.SetResult(true);
+            tsc.SetResult(e.Data);
         };
         var serverTask = Task.Run(() => server.StartAsync());
 
@@ -23,9 +22,9 @@ public class NamedPipeTest
 
         await client.SendAsync(Encoding.UTF8.GetBytes(TestData.Text));
 
-        var passed = await tsc.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var data = await tsc.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
-        await Assert.That(passed).IsTrue();
+        await Assert.That(data).IsEquivalentTo(Encoding.UTF8.GetBytes(TestData.Text));
     }
 
     [Test]
