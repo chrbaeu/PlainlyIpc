@@ -71,11 +71,28 @@ internal static class MemoryStreamExtensions
     public static string ReadUtf8String(this MemoryStream memoryStream)
     {
         long originalPosition = memoryStream.Position;
-        while (memoryStream.ReadByte() != 0) { }
+        while (true)
+        {
+            int value = memoryStream.ReadByte();
+            if (value == -1) { throw new InvalidDataException("Missing string terminator."); }
+            if (value == 0) { break; }
+        }
         long positionAfterReadingZero = memoryStream.Position;
         memoryStream.Seek(originalPosition, SeekOrigin.Begin);
         byte[] utf8Bytes = new byte[positionAfterReadingZero - originalPosition - 1];
-        memoryStream.Read(utf8Bytes, 0, utf8Bytes.Length);
+#if NET8_0_OR_GREATER
+        memoryStream.ReadExactly(utf8Bytes, 0, utf8Bytes.Length);
+#else
+        int offset = 0;
+        int remaining = utf8Bytes.Length;
+        while (remaining > 0)
+        {
+            int read = memoryStream.Read(utf8Bytes, offset, remaining);
+            if (read == 0) { throw new EndOfStreamException(); }
+            offset += read;
+            remaining -= read;
+        }
+#endif
         memoryStream.ReadByte();
         return Encoding.UTF8.GetString(utf8Bytes);
     }
