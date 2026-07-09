@@ -1,4 +1,5 @@
 ﻿using PlainlyIpc.Rpc;
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Linq.Expressions;
 
@@ -9,8 +10,8 @@ namespace PlainlyIpc.IPC;
 /// </summary>
 public sealed class IpcHandler : IIpcHandler
 {
-    private readonly Dictionary<Guid, TaskCompletionSource<RemoteResult>> tcsDict = [];
-    private readonly Dictionary<Type, object> serviceDict = [];
+    private readonly ConcurrentDictionary<Guid, TaskCompletionSource<RemoteResult>> tcsDict = [];
+    private readonly ConcurrentDictionary<Type, object> serviceDict = [];
     private readonly IpcSender ipcSender;
     private readonly IpcReceiver ipcReceiver;
     private readonly IObjectConverter objectConverter;
@@ -92,7 +93,10 @@ public sealed class IpcHandler : IIpcHandler
         if (isDisposed) { throw new ObjectDisposedException(nameof(IpcHandler)); }
         if (type is null) { throw new ArgumentNullException(nameof(type)); }
         if (service is null) { throw new ArgumentNullException(nameof(service)); }
-        serviceDict.Add(type, service);
+        if (!serviceDict.TryAdd(type, service))
+        {
+            throw new ArgumentException($"A service for type '{type.FullName}' is already registered.", nameof(type));
+        }
     }
 
     /// <inheritdoc/>
@@ -100,7 +104,10 @@ public sealed class IpcHandler : IIpcHandler
     {
         if (isDisposed) { throw new ObjectDisposedException(nameof(IpcHandler)); }
         if (service is null) { throw new ArgumentNullException(nameof(service)); }
-        serviceDict.Add(typeof(TIService), service);
+        if (!serviceDict.TryAdd(typeof(TIService), service))
+        {
+            throw new ArgumentException($"A service for type '{typeof(TIService).FullName}' is already registered.", nameof(service));
+        }
     }
 
     /// <inheritdoc/>
@@ -132,10 +139,12 @@ public sealed class IpcHandler : IIpcHandler
     {
         if (isDisposed) { return; }
         isDisposed = true;
-        foreach (var item in tcsDict.ToList())
+        foreach (var item in tcsDict)
         {
-            tcsDict.Remove(item.Key);
-            item.Value?.TrySetException(new ObjectDisposedException("RemoteExecutor is disposed!"));
+            if (tcsDict.TryRemove(item.Key, out var resultTcs))
+            {
+                resultTcs.TrySetException(new ObjectDisposedException("RemoteExecutor is disposed!"));
+            }
         }
         ipcSender.Dispose();
         ipcReceiver.MessageReceived -= Receiver_MessageReceived;
@@ -151,12 +160,15 @@ public sealed class IpcHandler : IIpcHandler
         Debug.WriteLine("#>ExecuteRemote");
         RemoteCall remoteCall = RemoteMessageHelper.FromCall(typeof(TIRemoteService), func, objectConverter);
         TaskCompletionSource<RemoteResult> resultTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        tcsDict.Add(remoteCall.Uuid, resultTcs);
-        Debug.WriteLine("#>ExecuteRemote>SendCall");
-        await ipcSender.SendRemoteMessageAsync(remoteCall.AsBytes()).ConfigureAwait(false);
-        Debug.WriteLine("#>ExecuteRemote>Call sent");
+        if (!tcsDict.TryAdd(remoteCall.Uuid, resultTcs))
+        {
+            throw new InvalidOperationException($"A remote call with UUID '{remoteCall.Uuid}' is already pending.");
+        }
         try
         {
+            Debug.WriteLine("#>ExecuteRemote>SendCall");
+            await ipcSender.SendRemoteMessageAsync(remoteCall.AsBytes()).ConfigureAwait(false);
+            Debug.WriteLine("#>ExecuteRemote>Call sent");
             Debug.WriteLine("#>ExecuteRemote>Wait for result");
             await resultTcs.Task.WaitAsync(RemoteTimeout).ConfigureAwait(false);
             Debug.WriteLine("#>ExecuteRemote>Got result");
@@ -173,12 +185,13 @@ public sealed class IpcHandler : IIpcHandler
         {
             throw new RemoteException("Unexpected error", e);
         }
-        if (resultTcs.Task.IsCompleted)
+        finally
         {
-            Debug.WriteLine("#>ExecuteRemote>Deserialize");
-            return objectConverter.Deserialize<TResult>(resultTcs.Task.GetAwaiter().GetResult().ResultData)!;
+            tcsDict.TryRemove(remoteCall.Uuid, out _);
         }
-        throw new RemoteException("Unexpected error");
+
+        Debug.WriteLine("#>ExecuteRemote>Deserialize");
+        return objectConverter.Deserialize<TResult>(resultTcs.Task.GetAwaiter().GetResult().ResultData)!;
     }
 
     private async void Receiver_MessageReceived(object? sender, IpcMessageReceivedEventArgs e)
@@ -200,17 +213,15 @@ public sealed class IpcHandler : IIpcHandler
                 }
                 break;
             case RemoteResult remoteResult:
-                if (tcsDict.TryGetValue(remoteResult.Uuid, out var resultTcs))
+                if (tcsDict.TryRemove(remoteResult.Uuid, out var resultTcs))
                 {
-                    resultTcs.SetResult(remoteResult);
-                    tcsDict.Remove(remoteResult.Uuid);
+                    resultTcs.TrySetResult(remoteResult);
                 }
                 break;
             case RemoteError remoteError:
-                if (tcsDict.TryGetValue(remoteError.Uuid, out var errorTcs))
+                if (tcsDict.TryRemove(remoteError.Uuid, out var errorTcs))
                 {
-                    errorTcs.SetException(new RemoteException(remoteError.ErrorMessage));
-                    tcsDict.Remove(remoteError.Uuid);
+                    errorTcs.TrySetException(new RemoteException(remoteError.ErrorMessage));
                 }
                 break;
         }
