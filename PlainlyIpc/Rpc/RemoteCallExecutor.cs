@@ -8,7 +8,7 @@ internal static class RemoteCallExecutor
     {
         if (!remoteCall.InterfaceType.IsAssignableFrom(instance.GetType()))
         {
-            return new RemoteError(remoteCall.Uuid, $"Instance is no valid implementation of the interface '{remoteCall.InterfaceType.FullName}'.");
+            return new RemoteError(remoteCall.Uuid, $"The instance is not a valid implementation of the interface '{remoteCall.InterfaceType.FullName}'.");
         }
         MethodInfo? method = instance.GetType().GetRuntimeMethods().FirstOrDefault(x => x.Name.Split('.').Last() == remoteCall.MethodName);
         if (method == null)
@@ -27,7 +27,7 @@ internal static class RemoteCallExecutor
         }
         if (paramInfoList.Any(info => info.IsOut || info.ParameterType.IsByRef))
         {
-            return new RemoteError(remoteCall.Uuid, $"Method '{remoteCall.MethodName}' is not supported, because ref and out parameters are not supported.");
+            return new RemoteError(remoteCall.Uuid, $"Method '{remoteCall.MethodName}' is not supported because it has ref or out parameters.");
         }
         object?[] parameters = new object[paramInfoList.Length];
         for (int i = 0; i < parameters.Length; i++)

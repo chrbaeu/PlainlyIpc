@@ -30,7 +30,7 @@ internal sealed class ManagedTcpClient : IDataHandler
     public IPEndPoint Endpoint { get; }
 
     /// <summary>
-    /// Create a socket using given IP address/hostname and port.
+    /// Creates a socket using the given IP address or hostname and port.
     /// </summary>
     /// <param name="endpoint">The IP address/hostname of the server to connect to.</param>
     /// <param name="port">The port to connect to.</param>
@@ -50,7 +50,7 @@ internal sealed class ManagedTcpClient : IDataHandler
     }
 
     /// <summary>
-    /// Create a new socket using a given IP address and port.
+    /// Creates a new socket using a given IP address and port.
     /// </summary>
     /// <param name="ipAddress">The IP address of the server to connect to.</param>
     /// <param name="port">The port to connect to.</param>
@@ -61,7 +61,7 @@ internal sealed class ManagedTcpClient : IDataHandler
     }
 
     /// <summary>
-    /// Create a new socket using a given network endpoint.
+    /// Creates a new socket using a given network endpoint.
     /// </summary>
     /// <param name="endpoint">The network endpoint of the server to connect to.</param>
     public ManagedTcpClient(IPEndPoint endpoint)
@@ -71,9 +71,9 @@ internal sealed class ManagedTcpClient : IDataHandler
     }
 
     /// <summary>
-    /// Create a new socket based of an already existing connection
+    /// Creates a managed TCP client from an existing connection.
     /// </summary>
-    /// <param name="tcpClient"></param>
+    /// <param name="tcpClient">The connected TCP client.</param>
     public ManagedTcpClient(TcpClient tcpClient)
     {
         if (tcpClient is null) { throw new ArgumentNullException(nameof(tcpClient)); }
@@ -93,7 +93,7 @@ internal sealed class ManagedTcpClient : IDataHandler
     }
 
     /// <summary>
-    /// Connect to the server.
+    /// Connects to the server.
     /// </summary>
     public async Task ConnectAsync(int connectionTimeout = 5000)
     {
@@ -118,9 +118,9 @@ internal sealed class ManagedTcpClient : IDataHandler
     }
 
     /// <summary>
-    /// Send data to the connected server/client
+    /// Sends data to the connected server or client.
     /// </summary>
-    /// <param name="data">The memory of bytes to send.</param>
+    /// <param name="data">The bytes to send.</param>
     public async Task SendAsync(byte[] data)
     {
         if (isDisposed) { throw new ObjectDisposedException(nameof(ManagedTcpClient)); }
@@ -156,7 +156,7 @@ internal sealed class ManagedTcpClient : IDataHandler
 
     private async Task AcceptIncomingData()
     {
-        if (networkStream is null) { throw new InvalidOperationException("AcceptIncomingData requires a open connection."); }
+        if (networkStream is null) { throw new InvalidOperationException("AcceptIncomingData requires an open connection."); }
         try
         {
             byte[] lenArray = new byte[4];

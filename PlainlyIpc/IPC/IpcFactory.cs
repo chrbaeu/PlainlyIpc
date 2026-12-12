@@ -3,7 +3,7 @@
 namespace PlainlyIpc.IPC;
 
 /// <summary>
-/// Factory for IPC handlers
+/// Factory for IPC handlers.
 /// </summary>
 public sealed partial class IpcFactory
 {

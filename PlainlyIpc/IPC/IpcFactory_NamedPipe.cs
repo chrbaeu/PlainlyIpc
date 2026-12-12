@@ -5,12 +5,12 @@ using System.Runtime.Versioning;
 namespace PlainlyIpc.IPC;
 
 /// <summary>
-/// Factory for IPC handlers
+/// Factory for IPC handlers.
 /// </summary>
 public sealed partial class IpcFactory
 {
     /// <summary>
-    /// Creates a new named pipe server based IPC receiver.
+    /// Creates a new IPC receiver based on a named pipe server.
     /// </summary>
     /// <param name="namedPipeName">The name of the named pipe.</param>
     /// <returns>The IPC receiver instance.</returns>
@@ -34,7 +34,7 @@ public sealed partial class IpcFactory
     }
 
     /// <summary>
-    /// Creates a new named pipe client based IPC sender.
+    /// Creates a new IPC sender based on a named pipe client.
     /// </summary>
     /// <param name="namedPipeName">The name of the named pipe.</param>
     /// <returns>The IPC sender instance.</returns>
@@ -58,7 +58,7 @@ public sealed partial class IpcFactory
     }
 
     /// <summary>
-    /// Creates a new named pipe client based IPC sender.
+    /// Creates a new IPC sender based on a named pipe client.
     /// </summary>
     /// <param name="namedPipeName">The name of the named pipe.</param>
     /// <returns>The IPC sender instance.</returns>
@@ -70,10 +70,10 @@ public sealed partial class IpcFactory
 
 #if NET8_0_OR_GREATER
     /// <summary>
-    /// Creates a new named pipe server based IPC handler.
+    /// Creates a new IPC handler based on a named pipe server.
     /// </summary>
     /// <param name="namedPipeName">The name of the named pipe.</param>
-    /// <param name="pipeSecurity">The security settings for the named pipe. If null, read and write access for the current user are applied.</param>
+    /// <param name="pipeSecurity">The security settings for the named pipe. If null, the current user is granted read and write access.</param>
     /// <returns>The IPC handler instance.</returns>
     [SupportedOSPlatform("windows")]
     public Task<IIpcHandler> CreateNamedPipeIpcServer(string namedPipeName, PipeSecurity? pipeSecurity)
@@ -97,7 +97,7 @@ public sealed partial class IpcFactory
 #endif
 
     /// <summary>
-    /// Creates a new named pipe server based IPC handler.
+    /// Creates a new IPC handler based on a named pipe server.
     /// </summary>
     /// <param name="namedPipeName">The name of the named pipe.</param>
     /// <returns>The IPC handler instance.</returns>
@@ -121,7 +121,7 @@ public sealed partial class IpcFactory
     }
 
     /// <summary>
-    /// Creates a new named pipe server based IPC handler.
+    /// Creates a new IPC handler based on a named pipe server.
     /// </summary>
     /// <param name="namedPipeName">The name of the named pipe.</param>
     /// <returns>The IPC handler instance.</returns>
@@ -132,7 +132,7 @@ public sealed partial class IpcFactory
     }
 
     /// <summary>
-    /// Creates a new named pipe client based IPC handler.
+    /// Creates a new IPC handler based on a named pipe client.
     /// </summary>
     /// <param name="namedPipeName">The name of the named pipe.</param>
     /// <returns>The IPC handler instance.</returns>
@@ -156,7 +156,7 @@ public sealed partial class IpcFactory
     }
 
     /// <summary>
-    /// Creates a new named pipe client based IPC handler.
+    /// Creates a new IPC handler based on a named pipe client.
     /// </summary>
     /// <param name="namedPipeName">The name of the named pipe.</param>
     /// <returns>The IPC handler instance.</returns>

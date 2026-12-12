@@ -17,8 +17,9 @@ IIpcReceiver receiver = await ipcFactory.CreateNamedPipeIpcReceiver(namedPipeNam
 IIpcSender sender = await ipcFactory.CreateNamedPipeIpcSender(namedPipeName);
 
 // TCP
-IIpcReceiver receiver = await ipcFactory.CreateTcpIpcReceiver(namedPipeName);
-IIpcSender sender = await ipcFactory.CreateTcpIpcSender(namedPipeName);
+IPEndPoint ipEndPoint = new IPEndPoint(IPAddress.Loopback, 5000);
+IIpcReceiver receiver = await ipcFactory.CreateTcpIpcReceiver(ipEndPoint);
+IIpcSender sender = await ipcFactory.CreateTcpIpcSender(ipEndPoint);
 ```
 
 Creating `IpcHandler` instances based on named pipes or TCP:
@@ -28,8 +29,9 @@ IIpcHandler server = await ipcFactory.CreateNamedPipeIpcServer(namedPipeName);
 IIpcHandler client = await ipcFactory.CreateNamedPipeIpcClient(namedPipeName);
 
 // TCP
-IIpcHandler server = await ipcFactory.CreateTcpIpcServer(namedPipeName);
-IIpcHandler client = await ipcFactory.CreateTcpIpcClient(namedPipeName);
+IPEndPoint ipEndPoint = new IPEndPoint(IPAddress.Loopback, 5000);
+IIpcHandler server = await ipcFactory.CreateTcpIpcServer(ipEndPoint);
+IIpcHandler client = await ipcFactory.CreateTcpIpcClient(ipEndPoint);
 ```
 
 The `IIpcSender` offers the following methods:
@@ -76,9 +78,9 @@ To make the `ExecuteRemote` functionality of `IIpcHandler` easier to use, you ca
 
 With the `RemoteProxyCreator`:
 ```csharp
-RemoteProxyCreator.CreateProxyClass<TInterface>(string outputFolderPath, string baseNamespace);
+RemoteProxyCreator.CreateProxyClass<TInterface>(outputFolderPath, fullNamespace);
 ```
-Or via the "PlainlyIpc.SourceGenerator" package. This provides a `[GenerateProxy]` attribute that can be annotated to remote interfaces or partial classes that implement a remote interface. The source generator then generates the proxy implementations of the functions defined in the remote interface automatically.
+Or via the "Chriffizient.PlainlyIpc.SourceGenerator" package. This provides a `[GenerateProxy]` attribute that can be applied to remote interfaces or partial classes that implement a remote interface. The source generator then generates the proxy implementations of the functions defined in the remote interface automatically.
 ```csharp
 [GenerateProxy] // Generates 'MyRemoteFunctionsInterfaceRemoteProxy' class in 'MyRemoteFunctionsInterfaceRemoteProxy.g.cs'
 public interface IMyRemoteFunctionsInterface {

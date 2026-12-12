@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 namespace PlainlyIpc.Converter;
 
 /// <summary>
-/// System.Text.Json based IObjectConverter implementation.
+/// IObjectConverter implementation based on System.Text.Json.
 /// </summary>
 public sealed class JsonObjectConverter : IObjectConverter
 {

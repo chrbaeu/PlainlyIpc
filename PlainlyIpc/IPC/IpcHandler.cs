@@ -6,7 +6,7 @@ using System.Linq.Expressions;
 namespace PlainlyIpc.IPC;
 
 /// <summary>
-/// IPC Handler class
+/// IPC handler class.
 /// </summary>
 public sealed class IpcHandler : IIpcHandler
 {
@@ -143,7 +143,7 @@ public sealed class IpcHandler : IIpcHandler
         {
             if (tcsDict.TryRemove(item.Key, out var resultTcs))
             {
-                resultTcs.TrySetException(new ObjectDisposedException("RemoteExecutor is disposed!"));
+                resultTcs.TrySetException(new ObjectDisposedException(nameof(IpcHandler)));
             }
         }
         ipcSender.Dispose();

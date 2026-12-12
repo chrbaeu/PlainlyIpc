@@ -9,22 +9,22 @@ namespace PlainlyIpc.Enums;
 public enum IpcMessageType : byte
 {
     /// <summary>
-    /// A raw byte arrays
+    /// A raw byte array.
     /// </summary>
     RawData,
 
     /// <summary>
-    /// A UTF-8 encoded string
+    /// A UTF-8-encoded string.
     /// </summary>
     StringData,
 
     /// <summary>
-    /// A serialized object
+    /// A serialized object.
     /// </summary>
     ObjectData,
 
     /// <summary>
-    /// A RPC message
+    /// An RPC message.
     /// </summary>
     RemoteMessage,
 }

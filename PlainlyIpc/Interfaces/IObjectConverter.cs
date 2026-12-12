@@ -1,7 +1,7 @@
 ﻿namespace PlainlyIpc.Interfaces;
 
 /// <summary>
-/// Interface for converter used for object serialization and deserialization.
+/// Interface for converters used for object serialization and deserialization.
 /// </summary>
 public interface IObjectConverter
 {

@@ -5,7 +5,7 @@ namespace PlainlyIpcChatDemo.IpcDemo;
 internal static class TcpIpcDemo
 {
     /// <summary>
-    /// Demo for a simple TCP based IPC chat.
+    /// Demo of a simple IPC chat over TCP.
     /// </summary>
     public static async Task Run(IpcFactory ipcFactory)
     {

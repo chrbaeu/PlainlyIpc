@@ -16,7 +16,7 @@ public sealed class RemoteTypeException : RemoteException
     /// <summary>
     /// Creates a new RPC exception with a type name and message.
     /// </summary>
-    /// <param name="typeName">The name of type that causes the exception.</param>
+    /// <param name="typeName">The name of the type that causes the exception.</param>
     /// <param name="message">The error message.</param>
     public RemoteTypeException(string typeName, string message) : base(message) { TypeName = typeName; }
 

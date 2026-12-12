@@ -17,7 +17,7 @@ public class RemoteException : Exception
     public RemoteException(string message) : base(message) { }
 
     /// <summary>
-    /// Creates a new RPC exception with message and inner exception.
+    /// Creates a new RPC exception with a message and an inner exception.
     /// </summary>
     /// <param name="message">The error message.</param>
     /// <param name="innerException">The inner exception.</param>

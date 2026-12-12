@@ -1,7 +1,7 @@
 ﻿namespace PlainlyIpc.EventArgs;
 
 /// <summary>
-/// Event arguments for occurred errors.
+/// Event arguments for errors.
 /// </summary>
 public sealed class ErrorOccurredEventArgs : System.EventArgs
 {
@@ -21,7 +21,7 @@ public sealed class ErrorOccurredEventArgs : System.EventArgs
     public Exception? Exception { get; }
 
     /// <summary>
-    /// Creates a new event argument instance for an occurred error.
+    /// Creates a new event argument instance for an error.
     /// </summary>
     /// <param name="errorCode">The error code.</param>
     /// <param name="message">The error message.</param>
@@ -34,7 +34,7 @@ public sealed class ErrorOccurredEventArgs : System.EventArgs
     }
 
     /// <summary>
-    /// A readable formatted error message string for the error event.
+    /// A formatted, human-readable error message.
     /// </summary>
     /// <returns></returns>
     public string FormattedErrorMessage => $"{ErrorCode}: {Message} {Exception?.Message}";

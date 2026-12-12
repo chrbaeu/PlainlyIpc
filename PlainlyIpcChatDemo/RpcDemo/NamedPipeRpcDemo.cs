@@ -6,7 +6,7 @@ namespace PlainlyIpcChatDemo.RpcDemo;
 internal static class NamedPipeRpcDemo
 {
     /// <summary>
-    /// Demo for a simple named pipe based RPC chat.
+    /// Demo of a simple RPC chat over named pipes.
     /// </summary>
     public static async Task Run(IpcFactory ipcFactory)
     {

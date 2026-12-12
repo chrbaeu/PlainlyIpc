@@ -16,7 +16,7 @@ public enum ErrorEventCode
     None = 0,
 
     /// <summary>
-    /// A event handlers has thrown an exception
+    /// An event handler has thrown an exception.
     /// </summary>
     EventHandlerError = 1,
 

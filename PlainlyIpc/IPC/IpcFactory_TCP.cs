@@ -4,13 +4,13 @@ using System.Net;
 namespace PlainlyIpc.IPC;
 
 /// <summary>
-/// Factory for IPC handlers
+/// Factory for IPC handlers.
 /// </summary>
 public sealed partial class IpcFactory
 {
 
     /// <summary>
-    /// Creates a new TCP server based IPC receiver.
+    /// Creates a new IPC receiver based on a TCP server.
     /// </summary>
     /// <param name="ipEndPoint">The IP endpoint.</param>
     /// <returns>The IPC receiver instance.</returns>
@@ -34,7 +34,7 @@ public sealed partial class IpcFactory
     }
 
     /// <summary>
-    /// Creates a new TCP client based IPC sender.
+    /// Creates a new IPC sender based on a TCP client.
     /// </summary>
     /// <param name="ipEndPoint">The IP endpoint.</param>
     /// <returns>The IPC sender instance.</returns>
@@ -58,7 +58,7 @@ public sealed partial class IpcFactory
     }
 
     /// <summary>
-    /// Creates a new TCP server based IPC handler.
+    /// Creates a new IPC handler based on a TCP server.
     /// </summary>
     /// <param name="ipEndPoint">The IP endpoint.</param>
     /// <returns>The IPC handler instance.</returns>
@@ -82,7 +82,7 @@ public sealed partial class IpcFactory
     }
 
     /// <summary>
-    /// Creates a new TCP client based IPC handler.
+    /// Creates a new IPC handler based on a TCP client.
     /// </summary>
     /// <param name="ipEndPoint">The IP endpoint.</param>
     /// <returns>The IPC handler instance.</returns>

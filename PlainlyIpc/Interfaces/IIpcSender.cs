@@ -15,9 +15,9 @@ public interface IIpcSender : IDisposable, IConnectionState
     public Task SendAsync(byte[] data);
 
     /// <summary>
-    /// Sends memory of bytes.
+    /// Sends a block of bytes.
     /// </summary>
-    /// <param name="data">The memory of bytes to send.</param>
+    /// <param name="data">The bytes to send.</param>
     /// <returns>Task to await the sending operation.</returns>
     /// <exception cref="IpcException"></exception>
     public Task SendAsync(ReadOnlyMemory<byte> data);
@@ -31,7 +31,7 @@ public interface IIpcSender : IDisposable, IConnectionState
     public Task SendStringAsync(string data);
 
     /// <summary>
-    /// Sends a object.
+    /// Sends an object.
     /// </summary>
     /// <param name="data">The object to send.</param>
     /// <returns>Task to await the sending operation.</returns>

@@ -8,7 +8,7 @@ internal static class RemoteMessageHelper
     /// <summary>
     /// Converts a call expression to a remote call.
     /// </summary>
-    /// <param name="interfaceType">The interfaces that defines the called method.</param>
+    /// <param name="interfaceType">The interface that defines the called method.</param>
     /// <param name="expression">The expression for the call.</param>
     /// <param name="objectConverter">The converter used to serialize the data.</param>
     /// <returns>The remote call.</returns>

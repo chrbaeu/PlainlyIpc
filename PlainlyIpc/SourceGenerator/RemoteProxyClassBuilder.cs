@@ -59,7 +59,7 @@ internal sealed class RemoteProxyClassBuilder
         string returnStatement = hasReturnValue ? "return " : "";
         string paramDefs = string.Join(", ", parameters.Select(x => $"{(x.IsParams ? "params " : "")}{TrimNamespace(x.Type)} {x.Name}"));
         string paramVals = string.Join(", ", parameters.Select(x => x.Name));
-        string genericsStatement = generics.Any() ? $"<{string.Join(", ", generics.Select(TrimNamespace))}>" : ""; ;
+        string genericsStatement = generics.Any() ? $"<{string.Join(", ", generics.Select(TrimNamespace))}>" : "";
         if (isAsync)
         {
             methods.Add($$"""
@@ -73,7 +73,7 @@ internal sealed class RemoteProxyClassBuilder
         else
         {
             methods.Add($$"""
-                    [Obsolete("Remote calls are asynchronous, use the asynchronous version!")]
+                    [Obsolete("Remote calls are asynchronous. Use the asynchronous version instead.")]
                     public {{unpackedReturnType}} {{methodName}}{{genericsStatement}}({{paramDefs}})
                     {
                         {{(hasReturnValue ? "return " : "")}}Task.Run(() => {{methodName}}Async{{genericsStatement}}({{paramVals}})).GetAwaiter().GetResult();

@@ -3,7 +3,7 @@
 internal static class NamedPipeIpcDemo
 {
     /// <summary>
-    /// Demo for a simple named pipe based IPC chat.
+    /// Demo of a simple IPC chat over named pipes.
     /// </summary>
     public static async Task Run(IpcFactory ipcFactory)
     {

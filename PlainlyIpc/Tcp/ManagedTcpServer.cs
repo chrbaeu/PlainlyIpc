@@ -18,7 +18,7 @@ internal sealed class ManagedTcpServer : IDataHandler
     public event EventHandler<ErrorOccurredEventArgs>? ErrorOccurred;
 
     /// <summary>
-    /// Indicates if the named pipe server listens for incoming data. 
+    /// Indicates whether the TCP server is listening for connections.
     /// </summary>
     public bool IsActive => tcpListener.IsListening;
 

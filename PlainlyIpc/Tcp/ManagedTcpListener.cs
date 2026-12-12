@@ -30,7 +30,7 @@ internal sealed class ManagedTcpListener : IDisposable
     public event EventHandler<IncomingTcpClientEventArgs>? IncomingTcpClient;
 
     /// <summary>
-    /// Event called when a error occurs.
+    /// Event called when an error occurs.
     /// </summary>
     public event EventHandler<ErrorOccurredEventArgs>? ErrorOccurred;
 
@@ -41,20 +41,20 @@ internal sealed class ManagedTcpListener : IDisposable
     public ManagedTcpListener(ushort port) => tcpListener = new TcpListener(IPAddress.Any, port);
 
     /// <summary>
-    /// Creates a server socket to listen on a predefined ip and port.
+    /// Creates a server socket to listen on a predefined IP address and port.
     /// </summary>
-    /// <param name="ipAddress">The IP to listen on</param>
+    /// <param name="ipAddress">The IP address to listen on.</param>
     /// <param name="port">The port to listen on.</param>
     public ManagedTcpListener(IPAddress ipAddress, ushort port) => tcpListener = new TcpListener(ipAddress, port);
 
     /// <summary>
     /// Creates a server socket to listen on a predefined network endpoint.
     /// </summary>
-    /// <param name="ipEndPoint">The network endpoint to listen on</param>
+    /// <param name="ipEndPoint">The network endpoint to listen on.</param>
     public ManagedTcpListener(IPEndPoint ipEndPoint) => tcpListener = new TcpListener(ipEndPoint);
 
     /// <summary>
-    /// Start asynchrone listening for connections.
+    /// Start asynchronous listening for connections.
     /// </summary>
     public Task StartListenAsync(int? backlog = null)
     {
