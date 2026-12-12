@@ -29,19 +29,19 @@ internal static class RemoteCallExecutor
         {
             return new RemoteError(remoteCall.Uuid, $"Method '{remoteCall.MethodName}' is not supported because it has ref or out parameters.");
         }
-        object?[] parameters = new object[paramInfoList.Length];
-        for (int i = 0; i < parameters.Length; i++)
-        {
-            Type destType = paramInfoList[i].ParameterType;
-            if (destType.IsGenericParameter)
-            {
-                destType = remoteCall.GenericArguments[destType.GenericParameterPosition];
-            }
-            byte[] parameterBytes = remoteCall.Parameters[i];
-            parameters[i] = objectConverter.Deserialize(parameterBytes, destType);
-        }
         try
         {
+            object?[] parameters = new object[paramInfoList.Length];
+            for (int i = 0; i < parameters.Length; i++)
+            {
+                Type destType = paramInfoList[i].ParameterType;
+                if (destType.IsGenericParameter)
+                {
+                    destType = remoteCall.GenericArguments[destType.GenericParameterPosition];
+                }
+                byte[] parameterBytes = remoteCall.Parameters[i];
+                parameters[i] = objectConverter.Deserialize(parameterBytes, destType);
+            }
             if (method.IsGenericMethod)
             {
                 method = method.MakeGenericMethod(remoteCall.GenericArguments);

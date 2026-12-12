@@ -1,0 +1,107 @@
+using PlainlyIpc.Rpc;
+using PlainlyIpcTests.Rpc.Services;
+
+namespace PlainlyIpcTests.Ipc;
+
+internal sealed class IpcHandlerErrorTests
+{
+    [Test]
+    public async Task MalformedRpcMessageDoesNotInterruptReception()
+    {
+        using TestTransport transport = new();
+        using IpcHandler handler = new(transport, new JsonObjectConverter());
+        List<ErrorOccurredEventArgs> errors = [];
+        bool received = false;
+        handler.ErrorOccurred += (_, e) => errors.Add(e);
+        handler.MessageReceived += (_, _) => received = true;
+
+        transport.Receive([(byte)IpcMessageType.RemoteMessage, 0]);
+        transport.Receive([(byte)IpcMessageType.RawData, 42]);
+
+        await Assert.That(errors.Single().ErrorCode).IsEqualTo(ErrorEventCode.DataProcessingError);
+        await Assert.That(received).IsTrue();
+    }
+
+    [Test]
+    public async Task MessageReceivedExceptionIsReported()
+    {
+        using TestTransport transport = new();
+        using IpcHandler handler = new(transport, new JsonObjectConverter());
+        var exception = new InvalidOperationException();
+        List<ErrorOccurredEventArgs> errors = [];
+        handler.MessageReceived += (_, _) => throw exception;
+        handler.ErrorOccurred += (_, e) => errors.Add(e);
+
+        transport.Receive([(byte)IpcMessageType.RawData, 42]);
+
+        var error = errors.Single();
+        await Assert.That(error.ErrorCode).IsEqualTo(ErrorEventCode.EventHandlerError);
+        await Assert.That(error.Exception).IsEqualTo(exception);
+    }
+
+    [Test]
+    public async Task SynchronousErrorSubscriberExceptionPropagates()
+    {
+        using TestTransport transport = new();
+        using IpcHandler handler = new(transport, new JsonObjectConverter());
+        bool secondHandlerCalled = false;
+        handler.ErrorOccurred += (_, _) => throw new InvalidOperationException();
+        handler.ErrorOccurred += (_, _) => secondHandlerCalled = true;
+
+        await Assert.That(() => transport.Disconnect()).Throws<InvalidOperationException>();
+        await Assert.That(secondHandlerCalled).IsFalse();
+    }
+
+    [Test]
+    public async Task FailedAsyncResponseIsReported()
+    {
+        using TestTransport transport = new();
+        using IpcHandler handler = new(transport, new JsonObjectConverter());
+        handler.RegisterService<IRpcTestService>(new RpcTestService());
+        TaskCompletionSource<ErrorOccurredEventArgs> error = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        handler.ErrorOccurred += (_, e) => error.TrySetResult(e);
+        var call = new RemoteCall(Guid.NewGuid(), typeof(IRpcTestService), nameof(IRpcTestService.GetTask), [], []);
+
+        transport.Receive([(byte)IpcMessageType.RemoteMessage, .. call.AsBytes()]);
+        var exception = new IOException("Connection lost.");
+        transport.SendCompletion.SetException(exception);
+
+        var result = await error.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await Assert.That(result.ErrorCode).IsEqualTo(ErrorEventCode.DataProcessingError);
+        await Assert.That(result.Exception?.InnerException).IsEqualTo(exception);
+    }
+
+    [Test]
+    public async Task InvalidRpcParameterReturnsErrorForOriginalCall()
+    {
+        var call = new RemoteCall(Guid.NewGuid(), typeof(IRpcTestService), nameof(IRpcTestService.NoResultOp), [[0]], []);
+
+        var result = await RemoteCallExecutor.Execute(call, new RpcTestService(), new JsonObjectConverter());
+
+        await Assert.That(result.MsgType).IsEqualTo(RemoteMsgType.RemoteError);
+        await Assert.That(result.Uuid).IsEqualTo(call.Uuid);
+    }
+
+    private sealed class TestTransport : IDataHandler
+    {
+        public event EventHandler<DataReceivedEventArgs>? DataReceived;
+        public event EventHandler<ErrorOccurredEventArgs>? ErrorOccurred;
+        public bool IsConnected { get; private set; } = true;
+        public TaskCompletionSource SendCompletion { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public void Receive(byte[] data) => DataReceived?.Invoke(this, new(data));
+        public Task SendAsync(byte[] data) => SendCompletion.Task;
+
+        public void Disconnect()
+        {
+            IsConnected = false;
+            ErrorOccurred?.Invoke(this, new(ErrorEventCode.ConnectionLost, "Connection lost.", null));
+        }
+
+        public void Dispose()
+        {
+            DataReceived = null;
+            ErrorOccurred = null;
+        }
+    }
+}

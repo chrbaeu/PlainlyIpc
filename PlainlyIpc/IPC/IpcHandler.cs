@@ -196,6 +196,28 @@ public sealed class IpcHandler : IIpcHandler
 
     private async void Receiver_MessageReceived(object? sender, IpcMessageReceivedEventArgs e)
     {
+        if (isDisposed) { return; }
+        try
+        {
+            await ProcessMessageAsync(e).ConfigureAwait(false);
+        }
+        catch (ObjectDisposedException) when (isDisposed)
+        {
+            return;
+        }
+        catch (Exception exception)
+        {
+            var errorCode = e.MsgType == IpcMessageType.RemoteMessage
+                ? ErrorEventCode.DataProcessingError
+                : ErrorEventCode.EventHandlerError;
+
+            ErrorOccurred?.Invoke(this, new ErrorOccurredEventArgs(
+                errorCode, "Processing the received message failed.", exception));
+        }
+    }
+
+    private async Task ProcessMessageAsync(IpcMessageReceivedEventArgs e)
+    {
         Debug.WriteLine("#>Receiver_MessageReceived");
         if (e.MsgType != IpcMessageType.RemoteMessage)
         {
@@ -209,6 +231,7 @@ public sealed class IpcHandler : IIpcHandler
                 if (serviceDict.TryGetValue(remoteCall.InterfaceType, out var serviceInstance))
                 {
                     RemoteMessage result = await RemoteCallExecutor.Execute(remoteCall, serviceInstance, objectConverter).ConfigureAwait(false);
+                    if (isDisposed) { return; }
                     await ipcSender.SendRemoteMessageAsync(result.AsBytes()).ConfigureAwait(false);
                 }
                 break;
