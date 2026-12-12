@@ -11,9 +11,7 @@ internal static class MemoryStreamExtensions
 
     public static int ReadInt(this MemoryStream memoryStream)
     {
-        byte[] intBytes = new byte[4];
-        memoryStream.Read(intBytes, 0, 4);
-        return BitConverter.ToInt32(intBytes, 0);
+        return BitConverter.ToInt32(memoryStream.ReadData(sizeof(int)), 0);
     }
 
     public static void WriteLong(this MemoryStream memoryStream, long val)
@@ -23,9 +21,7 @@ internal static class MemoryStreamExtensions
 
     public static long ReadLong(this MemoryStream memoryStream)
     {
-        byte[] callIdBytes = new byte[8];
-        memoryStream.Read(callIdBytes, 0, 8);
-        return BitConverter.ToInt64(callIdBytes, 0);
+        return BitConverter.ToInt64(memoryStream.ReadData(sizeof(long)), 0);
     }
 
     public static void WriteArray(this MemoryStream memoryStream, byte[] arr)
@@ -42,17 +38,20 @@ internal static class MemoryStreamExtensions
             memoryStream.WriteArray(itemBytes);
         }
     }
+
     public static byte[] ReadArray(this MemoryStream memoryStream)
     {
         int payloadLength = memoryStream.ReadInt();
-        byte[] payloadBytes = new byte[payloadLength];
-        memoryStream.Read(payloadBytes, 0, payloadLength);
-        return payloadBytes;
+        return memoryStream.ReadData(payloadLength);
     }
 
     public static byte[][] ReadArrayArray(this MemoryStream memoryStream)
     {
         int arrayLength = memoryStream.ReadInt();
+        if (arrayLength < 0 || arrayLength > (memoryStream.Length - memoryStream.Position) / sizeof(int))
+        {
+            throw new InvalidDataException("Invalid array length.");
+        }
         byte[][] result = new byte[arrayLength][];
         for (int i = 0; i < arrayLength; i++)
         {
@@ -79,28 +78,28 @@ internal static class MemoryStreamExtensions
         }
         long positionAfterReadingZero = memoryStream.Position;
         memoryStream.Seek(originalPosition, SeekOrigin.Begin);
-        byte[] utf8Bytes = new byte[positionAfterReadingZero - originalPosition - 1];
-#if NET8_0_OR_GREATER
-        memoryStream.ReadExactly(utf8Bytes, 0, utf8Bytes.Length);
-#else
-        int offset = 0;
-        int remaining = utf8Bytes.Length;
-        while (remaining > 0)
-        {
-            int read = memoryStream.Read(utf8Bytes, offset, remaining);
-            if (read == 0) { throw new EndOfStreamException(); }
-            offset += read;
-            remaining -= read;
-        }
-#endif
+        byte[] utf8Bytes = memoryStream.ReadData((int)(positionAfterReadingZero - originalPosition - 1));
         memoryStream.ReadByte();
         return Encoding.UTF8.GetString(utf8Bytes);
     }
 
     public static byte[] ReadData(this MemoryStream memoryStream, int bytes)
     {
+        if (bytes < 0) { throw new InvalidDataException("Negative payload length."); }
+        if (bytes > memoryStream.Length - memoryStream.Position) { throw new EndOfStreamException(); }
+
         byte[] payloadBytes = new byte[bytes];
-        memoryStream.Read(payloadBytes, 0, bytes);
+#if NET8_0_OR_GREATER
+        memoryStream.ReadExactly(payloadBytes, 0, bytes);
+#else
+        int offset = 0;
+        while (offset < bytes)
+        {
+            int read = memoryStream.Read(payloadBytes, offset, bytes - offset);
+            if (read == 0) { throw new EndOfStreamException(); }
+            offset += read;
+        }
+#endif
         return payloadBytes;
     }
 
