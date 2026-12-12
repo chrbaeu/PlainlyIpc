@@ -9,6 +9,66 @@ public class TcpTest
     private readonly IPEndPoint ipEndPoint = ConnectionAddressFactory.GetIpEndPoint();
 
     [Test]
+    public async Task ServerDisposeDisconnectsAllClients()
+    {
+        using ManagedTcpServer server = new(ipEndPoint);
+        var listening = server.StartAsync();
+        using ManagedTcpClient first = new(ipEndPoint);
+        using ManagedTcpClient second = new(ipEndPoint);
+        await ConnectAndVerifyBroadcast(server, [first, second]);
+
+        server.Dispose();
+        server.Dispose();
+        await listening.WaitAsync(TimeSpan.FromSeconds(5));
+
+        await Assert.That(server.IsConnected).IsFalse();
+        await Assert.That(server.IsActive).IsFalse();
+        await Assert.That(await RetryHelper.WaitUntilWithTimeoutAsync(
+            () => !first.IsConnected && !second.IsConnected)).IsTrue();
+    }
+
+    [Test]
+    public async Task ServerTracksConcurrentConnectionsAndDisconnections()
+    {
+        using ManagedTcpServer server = new(ipEndPoint);
+        _ = server.StartAsync();
+        var clients = Enumerable.Range(0, 12).Select(_ => new ManagedTcpClient(ipEndPoint)).ToArray();
+        try
+        {
+            await ConnectAndVerifyBroadcast(server, clients);
+            await Task.WhenAll(clients.Select(client => Task.Run(client.Dispose)));
+            await Assert.That(await RetryHelper.WaitUntilWithTimeoutAsync(() => server.IsConnected, false)).IsFalse();
+        }
+        finally
+        {
+            foreach (var client in clients) { client.Dispose(); }
+        }
+    }
+
+    private static async Task ConnectAndVerifyBroadcast(ManagedTcpServer server, ManagedTcpClient[] clients)
+    {
+        var received = clients.Select(client =>
+        {
+            TaskCompletionSource signal = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            client.DataReceived += (_, _) => signal.TrySetResult();
+            return signal.Task;
+        }).ToArray();
+
+        await Task.WhenAll(clients.Select(client => client.ConnectAsync()));
+        await Assert.That(await RetryHelper.WaitUntilWithTimeoutAsync(() => server.IsConnected)).IsTrue();
+
+        // Connecting can complete before the server has registered every client.
+        var allReceived = Task.WhenAll(received);
+        var timeout = Task.Delay(TimeSpan.FromSeconds(5));
+        while (!allReceived.IsCompleted && !timeout.IsCompleted)
+        {
+            await server.SendAsync([42]);
+            await Task.WhenAny(allReceived, Task.Delay(10));
+        }
+        await Assert.That(allReceived.IsCompletedSuccessfully).IsTrue();
+    }
+
+    [Test]
     public async Task SendAndReceiveData()
     {
         TaskCompletionSource<byte[]> tsc = new(TaskCreationOptions.RunContinuationsAsynchronously);

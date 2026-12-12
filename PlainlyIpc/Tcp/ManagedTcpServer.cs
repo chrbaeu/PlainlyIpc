@@ -8,6 +8,7 @@ namespace PlainlyIpc.Tcp;
 internal sealed class ManagedTcpServer : IDataHandler
 {
     private readonly ManagedTcpListener tcpListener;
+    private readonly object clientsLock = new();
     private readonly List<ManagedTcpClient> clients = [];
     private bool isDisposed;
 
@@ -23,7 +24,13 @@ internal sealed class ManagedTcpServer : IDataHandler
     public bool IsActive => tcpListener.IsListening;
 
     /// <inheritdoc/>
-    public bool IsConnected => clients.Count > 0;
+    public bool IsConnected
+    {
+        get
+        {
+            lock (clientsLock) { return clients.Count > 0; }
+        }
+    }
 
     /// <summary>
     /// Creates a new ManagedTcpServer for the given IP endpoint.
@@ -41,29 +48,55 @@ internal sealed class ManagedTcpServer : IDataHandler
     /// </summary>
     public Task StartAsync()
     {
-        if (isDisposed) { throw new ObjectDisposedException(nameof(ManagedTcpServer)); }
-        if (IsActive) { return Task.CompletedTask; }
-        return tcpListener.StartListenAsync();
+        lock (clientsLock)
+        {
+            if (isDisposed) { throw new ObjectDisposedException(nameof(ManagedTcpServer)); }
+            if (IsActive) { return Task.CompletedTask; }
+            return tcpListener.StartListenAsync();
+        }
     }
 
     /// <inheritdoc/>
     public async Task SendAsync(byte[] data)
     {
-        if (isDisposed) { throw new ObjectDisposedException(nameof(ManagedTcpServer)); }
-        if (!IsConnected) { throw new InvalidOperationException("There are no clients connected to which data can be sent."); }
-        await Task.WhenAll(clients.ToList().Select(x => x.SendAsync(data)).ToArray()).ConfigureAwait(false);
+        ManagedTcpClient[] connectedClients;
+        lock (clientsLock)
+        {
+            if (isDisposed) { throw new ObjectDisposedException(nameof(ManagedTcpServer)); }
+            if (clients.Count == 0) { throw new InvalidOperationException("There are no clients connected to which data can be sent."); }
+            connectedClients = clients.ToArray();
+        }
+        await Task.WhenAll(connectedClients.Select(x => x.SendAsync(data))).ConfigureAwait(false);
     }
 
     /// <inheritdoc/>
     public void Dispose()
     {
-        if (isDisposed) { return; }
-        isDisposed = true;
-        tcpListener.Stop();
-        tcpListener.Dispose();
+        ManagedTcpClient[] connectedClients;
+        lock (clientsLock)
+        {
+            if (isDisposed) { return; }
+            isDisposed = true;
+            connectedClients = clients.ToArray();
+            clients.Clear();
+        }
         DataReceived = null;
         ErrorOccurred = null;
+        tcpListener.IncomingTcpClient -= TcpListener_IncomingTcpClient;
+        tcpListener.ErrorOccurred -= TcpListener_ErrorOccurred;
+        tcpListener.Dispose();
+        foreach (var client in connectedClients)
+        {
+            DisposeClient(client);
+        }
         GC.SuppressFinalize(this);
+    }
+
+    private void DisposeClient(ManagedTcpClient client)
+    {
+        client.DataReceived -= TcpClient_DataReceived;
+        client.ErrorOccurred -= TcpClient_ErrorOccurred;
+        client.Dispose();
     }
 
     private void TcpListener_ErrorOccurred(object? sender, ErrorOccurredEventArgs e)
@@ -73,18 +106,32 @@ internal sealed class ManagedTcpServer : IDataHandler
 
     private void TcpListener_IncomingTcpClient(object? sender, IncomingTcpClientEventArgs e)
     {
-        e.TcpClient.DataReceived += TcpClient_DataReceived;
-        e.TcpClient.ErrorOccurred += TcpClient_ErrorOccurred;
-        clients.Add(e.TcpClient);
+        var client = e.TcpClient;
+        lock (clientsLock)
+        {
+            if (!isDisposed)
+            {
+                client.ErrorOccurred += TcpClient_ErrorOccurred;
+                client.DataReceived += TcpClient_DataReceived;
+                if (client.IsConnected)
+                {
+                    clients.Add(client);
+                    return;
+                }
+            }
+        }
+        DisposeClient(client);
     }
 
     private void TcpClient_ErrorOccurred(object? sender, ErrorOccurredEventArgs e)
     {
         if (sender is ManagedTcpClient client && e.ErrorCode != ErrorEventCode.EventHandlerError)
         {
-            client.DataReceived -= TcpClient_DataReceived;
-            client.ErrorOccurred -= TcpClient_ErrorOccurred;
-            clients.Remove(client);
+            lock (clientsLock)
+            {
+                if (!clients.Remove(client)) { return; }
+            }
+            DisposeClient(client);
         }
         ErrorOccurred?.Invoke(sender, e);
     }

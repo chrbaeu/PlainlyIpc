@@ -106,8 +106,23 @@ internal sealed class ManagedTcpListener : IDisposable
 #else
                 TcpClient tcpClient = await tcpListener.AcceptTcpClientAsync(cancellationTokenSource.Token).ConfigureAwait(false);
 #endif
-                IncomingTcpClientEventArgs eventArgs = new(new(tcpClient));
-                _ = Task.Run(() => IncomingTcpClient?.Invoke(this, eventArgs)).ContinueWith(x =>
+                var incomingClient = IncomingTcpClient;
+                if (incomingClient is null)
+                {
+                    tcpClient.Dispose();
+                    continue;
+                }
+                IncomingTcpClientEventArgs eventArgs;
+                try
+                {
+                    eventArgs = new(new(tcpClient));
+                }
+                catch
+                {
+                    tcpClient.Dispose();
+                    throw;
+                }
+                _ = Task.Run(() => incomingClient(this, eventArgs)).ContinueWith(x =>
                 {
                     if (x.IsFaulted)
                     {
