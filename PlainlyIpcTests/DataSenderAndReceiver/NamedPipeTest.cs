@@ -1,4 +1,7 @@
 ﻿using PlainlyIpc.NamedPipe;
+using System.IO.Pipes;
+using System.Security.AccessControl;
+using System.Security.Principal;
 
 namespace PlainlyIpcTests.NamedPipe;
 
@@ -25,6 +28,45 @@ public class NamedPipeTest
         var data = await tsc.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
         await Assert.That(data).IsEquivalentTo(Encoding.UTF8.GetBytes(TestData.Text));
+    }
+
+    [Test]
+    public async Task ReconnectPreservesPipeSecurity()
+    {
+        if (!OperatingSystem.IsWindows()) { return; }
+        using var identity = WindowsIdentity.GetCurrent();
+        PipeSecurity security = new();
+        security.AddAccessRule(new PipeAccessRule(identity.User!, PipeAccessRights.FullControl, AccessControlType.Allow));
+        using NamedPipeServer server = new(namedPipeName, security);
+        _ = server.StartAsync();
+        for (int i = 0; i < 2; i++)
+        {
+            using NamedPipeClientStream client = new(".", namedPipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+            await client.ConnectAsync(5000);
+            await Assert.That(await RetryHelper.WaitUntilWithTimeoutAsync(() => server.IsConnected)).IsTrue();
+            var actual = client.GetAccessControl().GetSecurityDescriptorSddlForm(AccessControlSections.Access);
+            await Assert.That(actual).IsEqualTo(security.GetSecurityDescriptorSddlForm(AccessControlSections.Access));
+        }
+    }
+
+    [Test]
+    public async Task ConcurrentWritesPreserveFrames()
+    {
+        using NamedPipeServer server = new(namedPipeName);
+        using NamedPipeClient client = new(namedPipeName);
+        const int count = 16;
+        var received = Enumerable.Range(0, count)
+            .Select(_ => new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously)).ToArray();
+        server.DataReceived += (_, e) => received[e.Data[0]].TrySetResult(e.Data);
+        _ = server.StartAsync();
+        await client.ConnectAsync();
+        var frames = Enumerable.Range(0, count).Select(i => Enumerable.Repeat((byte)i, 65536 + i).ToArray()).ToArray();
+        await Task.WhenAll(frames.Select(client.SendAsync)).WaitAsync(TimeSpan.FromSeconds(5));
+        var results = await Task.WhenAll(received.Select(r => r.Task)).WaitAsync(TimeSpan.FromSeconds(5));
+        for (int i = 0; i < count; i++)
+        {
+            await Assert.That(results[i].SequenceEqual(frames[i])).IsTrue();
+        }
     }
 
     [Test]

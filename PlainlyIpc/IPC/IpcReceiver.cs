@@ -1,4 +1,5 @@
 ﻿using System.IO;
+using System.Threading;
 
 namespace PlainlyIpc.IPC;
 
@@ -35,8 +36,7 @@ public sealed class IpcReceiver : IIpcReceiver, IDisposable
     /// <inheritdoc/>
     public void Dispose()
     {
-        if (isDisposed) { return; }
-        isDisposed = true;
+        if (Interlocked.Exchange(ref isDisposed, true)) { return; }
         dataReceiver.DataReceived -= DataReceiver_MessageReceived;
         dataReceiver.ErrorOccurred -= DataReceiver_ErrorOccurred;
         dataReceiver.Dispose();

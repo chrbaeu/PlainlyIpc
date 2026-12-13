@@ -1,6 +1,5 @@
 ﻿using System.Diagnostics;
 using System.IO;
-using System.Threading;
 
 namespace PlainlyIpc.IPC;
 
@@ -9,10 +8,9 @@ namespace PlainlyIpc.IPC;
 /// </summary>
 public sealed class IpcSender : IIpcSender
 {
-    private readonly SemaphoreSlim semaphoreSlim = new(1, 1);
+    private readonly AsyncLock sendLock = new();
     private readonly IDataSender dataSender;
     private readonly IObjectConverter objectConverter;
-    private bool isDisposed;
 
     /// <inheritdoc/>
     public bool IsConnected => dataSender.IsConnected;
@@ -31,9 +29,8 @@ public sealed class IpcSender : IIpcSender
     /// <inheritdoc/>
     public async Task SendAsync(byte[] data)
     {
-        if (isDisposed) { throw new ObjectDisposedException(nameof(IpcSender)); }
         if (data is null) { throw new ArgumentNullException(nameof(data)); }
-        await semaphoreSlim.WaitAsync().ConfigureAwait(false);
+        using var disposableLock = await sendLock.GetLockAsync().ConfigureAwait(false);
         try
         {
             using MemoryStream memoryStream = new();
@@ -45,17 +42,12 @@ public sealed class IpcSender : IIpcSender
         {
             throw new IpcException("An error occurred while sending data.", e);
         }
-        finally
-        {
-            semaphoreSlim.Release();
-        }
     }
 
     /// <inheritdoc/>
     public async Task SendAsync(ReadOnlyMemory<byte> data)
     {
-        if (isDisposed) { throw new ObjectDisposedException(nameof(IpcSender)); }
-        await semaphoreSlim.WaitAsync().ConfigureAwait(false);
+        using var disposableLock = await sendLock.GetLockAsync().ConfigureAwait(false);
         try
         {
             using MemoryStream memoryStream = new();
@@ -67,18 +59,13 @@ public sealed class IpcSender : IIpcSender
         {
             throw new IpcException("An error occurred while sending data.", e);
         }
-        finally
-        {
-            semaphoreSlim.Release();
-        }
     }
 
     /// <inheritdoc/>
     public async Task SendStringAsync(string data)
     {
-        if (isDisposed) { throw new ObjectDisposedException(nameof(IpcSender)); }
         if (data is null) { throw new ArgumentNullException(nameof(data)); }
-        await semaphoreSlim.WaitAsync().ConfigureAwait(false);
+        using var disposableLock = await sendLock.GetLockAsync().ConfigureAwait(false);
         try
         {
             using MemoryStream memoryStream = new();
@@ -90,18 +77,13 @@ public sealed class IpcSender : IIpcSender
         {
             throw new IpcException("An error occurred while sending data.", e);
         }
-        finally
-        {
-            semaphoreSlim.Release();
-        }
     }
 
     /// <inheritdoc/>
     public async Task SendObjectAsync<T>(T data)
     {
-        if (isDisposed) { throw new ObjectDisposedException(nameof(IpcSender)); }
         if (data is null) { throw new ArgumentNullException(nameof(data)); }
-        await semaphoreSlim.WaitAsync().ConfigureAwait(false);
+        using var disposableLock = await sendLock.GetLockAsync().ConfigureAwait(false);
         try
         {
             using MemoryStream memoryStream = new();
@@ -114,10 +96,6 @@ public sealed class IpcSender : IIpcSender
         {
             throw new IpcException("An error occurred while sending data.", e);
         }
-        finally
-        {
-            semaphoreSlim.Release();
-        }
     }
 
     /// <summary>
@@ -128,10 +106,9 @@ public sealed class IpcSender : IIpcSender
     /// <exception cref="IpcException"></exception>
     public async Task SendRemoteMessageAsync(byte[] data)
     {
-        if (isDisposed) { throw new ObjectDisposedException(nameof(IpcSender)); }
         if (data is null) { throw new ArgumentNullException(nameof(data)); }
         Debug.WriteLine("#>SendRemoteMessageAsync Get lock");
-        await semaphoreSlim.WaitAsync().ConfigureAwait(false);
+        using var disposableLock = await sendLock.GetLockAsync().ConfigureAwait(false);
         try
         {
             Debug.WriteLine("#>SendRemoteMessageAsync send");
@@ -145,19 +122,13 @@ public sealed class IpcSender : IIpcSender
         {
             throw new IpcException("An error occurred while sending data.", e);
         }
-        finally
-        {
-            semaphoreSlim.Release();
-        }
     }
 
     /// <inheritdoc/>
     public void Dispose()
     {
-        if (isDisposed) { return; }
-        isDisposed = true;
+        sendLock.Dispose();
         dataSender.Dispose();
-        semaphoreSlim.Dispose();
         GC.SuppressFinalize(this);
     }
 

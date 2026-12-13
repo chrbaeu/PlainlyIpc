@@ -13,6 +13,8 @@ namespace PlainlyIpc.NamedPipe;
 internal sealed class NamedPipeServer : IDataHandler, IDisposable
 {
     private readonly CancellationTokenSource cancellationTokenSource = new();
+    private readonly AsyncLock sendLock = new();
+    private readonly Func<NamedPipeServerStream> createServer;
     private NamedPipeServerStream server;
     private bool isDisposed;
 
@@ -42,7 +44,8 @@ internal sealed class NamedPipeServer : IDataHandler, IDisposable
     public NamedPipeServer(string namedPipeName)
     {
         NamedPipeName = namedPipeName;
-        server = new(namedPipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+        createServer = () => new(namedPipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+        server = createServer();
     }
 
 #if NET8_0_OR_GREATER
@@ -55,17 +58,22 @@ internal sealed class NamedPipeServer : IDataHandler, IDisposable
     public NamedPipeServer(string namedPipeName, PipeSecurity? pipeSecurity)
     {
         NamedPipeName = namedPipeName;
+        var security = new PipeSecurity();
         if (pipeSecurity is null)
         {
-            WindowsIdentity identity = WindowsIdentity.GetCurrent();
+            using WindowsIdentity identity = WindowsIdentity.GetCurrent();
             if (identity.User is null)
             {
                 throw new InvalidOperationException("Could not get the current user's identity for setting up the named pipe security.");
             }
-            pipeSecurity = new();
-            pipeSecurity.AddAccessRule(new PipeAccessRule(identity.User, PipeAccessRights.ReadWrite | PipeAccessRights.CreateNewInstance, AccessControlType.Allow));
+            security.AddAccessRule(new PipeAccessRule(identity.User, PipeAccessRights.ReadWrite | PipeAccessRights.CreateNewInstance, AccessControlType.Allow));
         }
-        server = NamedPipeServerStreamAcl.Create(namedPipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 0, 0, pipeSecurity);
+        else
+        {
+            security.SetSecurityDescriptorBinaryForm(pipeSecurity.GetSecurityDescriptorBinaryForm());
+        }
+        createServer = () => NamedPipeServerStreamAcl.Create(namedPipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 0, 0, security);
+        server = createServer();
     }
 #endif
 
@@ -85,16 +93,15 @@ internal sealed class NamedPipeServer : IDataHandler, IDisposable
     {
         if (isDisposed) { throw new ObjectDisposedException(nameof(NamedPipeServer)); }
         if (data is null) { throw new ArgumentNullException(nameof(data)); }
+        var connection = server;
         if (!IsConnected) { throw new InvalidOperationException($"{nameof(NamedPipeServer)} must be connected to send data!"); }
         try
         {
-            await server.WriteAsync(BitConverter.GetBytes(data.Length)).ConfigureAwait(false);
-            await server.WriteAsync(data).ConfigureAwait(false);
-            await server.FlushAsync().ConfigureAwait(false);
+            await connection.WriteFrameAsync(data, sendLock, cancellationTokenSource.Token).ConfigureAwait(false);
         }
         catch (Exception)
         {
-            IsConnected = false;
+            if (ReferenceEquals(connection, server)) { IsConnected = false; }
             throw;
         }
     }
@@ -102,11 +109,11 @@ internal sealed class NamedPipeServer : IDataHandler, IDisposable
     /// <inheritdoc/>
     public void Dispose()
     {
-        if (isDisposed) { return; }
-        isDisposed = true;
+        if (Interlocked.Exchange(ref isDisposed, true)) { return; }
         IsActive = false;
         IsConnected = false;
         cancellationTokenSource.Cancel();
+        sendLock.Dispose();
         server.Dispose();
         cancellationTokenSource.Dispose();
         GC.SuppressFinalize(this);
@@ -128,7 +135,15 @@ internal sealed class NamedPipeServer : IDataHandler, IDisposable
 #else
                     await server.DisposeAsync().ConfigureAwait(false);
 #endif
-                    server = new(NamedPipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+                    server = createServer();
+                    if (isDisposed)
+                    {
+#if NETSTANDARD2_0
+                        server.Dispose();
+#else
+                        await server.DisposeAsync().ConfigureAwait(false);
+#endif
+                    }
                 }
             }
             IsActive = false;

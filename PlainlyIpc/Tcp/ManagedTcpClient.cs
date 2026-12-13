@@ -11,6 +11,7 @@ namespace PlainlyIpc.Tcp;
 internal sealed class ManagedTcpClient : IDataHandler
 {
     private readonly CancellationTokenSource cancellationTokenSource = new();
+    private readonly AsyncLock sendLock = new();
     private readonly TcpClient tcpClient;
     private NetworkStream? networkStream;
     private bool isDisposed;
@@ -81,11 +82,11 @@ internal sealed class ManagedTcpClient : IDataHandler
         {
             throw new ArgumentException("Socket is not connected!", nameof(tcpClient));
         }
-        if (tcpClient.Client.RemoteEndPoint is not IPEndPoint remoteEndPoint || tcpClient.Client.LocalEndPoint is not IPEndPoint localEndPoint)
+        if (tcpClient.Client.RemoteEndPoint is not IPEndPoint remoteEndPoint)
         {
             throw new ArgumentException("Network endpoints of the socket could not be identified!", nameof(tcpClient));
         }
-        Endpoint = new IPEndPoint(remoteEndPoint.Address, localEndPoint.Port);
+        Endpoint = remoteEndPoint;
         this.tcpClient = tcpClient;
         networkStream = tcpClient.GetStream();
         IsConnected = true;
@@ -128,9 +129,7 @@ internal sealed class ManagedTcpClient : IDataHandler
         if (!IsConnected || networkStream is null) { throw new InvalidOperationException($"{nameof(ManagedTcpClient)} must be connected to send data!"); }
         try
         {
-            await networkStream.WriteAsync(BitConverter.GetBytes(data.Length)).ConfigureAwait(false);
-            await networkStream.WriteAsync(data).ConfigureAwait(false);
-            await networkStream.FlushAsync().ConfigureAwait(false);
+            await networkStream.WriteFrameAsync(data, sendLock, cancellationTokenSource.Token).ConfigureAwait(false);
         }
         catch (Exception)
         {
@@ -142,10 +141,10 @@ internal sealed class ManagedTcpClient : IDataHandler
     /// <inheritdoc/>
     public void Dispose()
     {
-        if (isDisposed) { return; }
-        isDisposed = true;
+        if (Interlocked.Exchange(ref isDisposed, true)) { return; }
         IsConnected = false;
         cancellationTokenSource.Cancel();
+        sendLock.Dispose();
         networkStream?.Dispose();
         tcpClient.Dispose();
         cancellationTokenSource.Dispose();

@@ -6,6 +6,22 @@ namespace PlainlyIpcTests.Ipc;
 internal sealed class IpcHandlerErrorTests
 {
     [Test]
+    public async Task SenderDisposalRejectsWaitersWithoutMaskingActiveSendFailure()
+    {
+        using TestTransport transport = new();
+        using IpcSender sender = new(transport, new JsonObjectConverter());
+        var active = sender.SendStringAsync("first");
+        var waiting = sender.SendAsync(new byte[] { 1 });
+        var queued = sender.SendRemoteMessageAsync([2]);
+        sender.Dispose();
+
+        await Assert.That(() => waiting.WaitAsync(TimeSpan.FromSeconds(5))).Throws<ObjectDisposedException>();
+        await Assert.That(() => queued.WaitAsync(TimeSpan.FromSeconds(5))).Throws<ObjectDisposedException>();
+        transport.SendCompletion.SetException(new IOException("Connection lost."));
+        await Assert.That(() => active).Throws<IpcException>();
+    }
+
+    [Test]
     public async Task MalformedRpcMessageDoesNotInterruptReception()
     {
         using TestTransport transport = new();

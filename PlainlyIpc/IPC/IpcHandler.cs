@@ -2,6 +2,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Linq.Expressions;
+using System.Threading;
 
 namespace PlainlyIpc.IPC;
 
@@ -137,8 +138,7 @@ public sealed class IpcHandler : IIpcHandler
     /// <inheritdoc/>
     public void Dispose()
     {
-        if (isDisposed) { return; }
-        isDisposed = true;
+        if (Interlocked.Exchange(ref isDisposed, true)) { return; }
         foreach (var item in tcsDict)
         {
             if (tcsDict.TryRemove(item.Key, out var resultTcs))

@@ -26,28 +26,24 @@ internal sealed class RemoteProxyClassBuilder
         }
     }
 
+    public static bool IsValueTask(string returnType) =>
+        returnType == "System.Threading.Tasks.ValueTask" ||
+        returnType.StartsWith("System.Threading.Tasks.ValueTask<", StringComparison.Ordinal);
+
     public void AddRemoteCall(string methodName, string returnType, IReadOnlyList<string> generics, IReadOnlyList<(string Type, string Name, bool IsParams)> parameters)
     {
+        if (IsValueTask(returnType))
+        {
+            throw new NotSupportedException($"Method '{methodName}' returns an unsupported ValueTask. Use Task or Task<T> instead.");
+        }
         const string fullTaskName = "System.Threading.Tasks.Task";
         if (returnType == "System.Void") { returnType = "void"; }
         string unpackedReturnType = returnType;
-        bool isAsync = false;
-#if NETSTANDARD2_0
-        returnType = returnType.Replace("System.Threading.Tasks.ValueTask", fullTaskName);
-#else
-        returnType = returnType.Replace("System.Threading.Tasks.ValueTask", fullTaskName, StringComparison.Ordinal);
-#endif
-        if (returnType.StartsWith(fullTaskName, StringComparison.Ordinal))
+        bool isAsync = returnType == fullTaskName || returnType.StartsWith(fullTaskName + "<", StringComparison.Ordinal);
+        if (isAsync)
         {
-            isAsync = true;
-            if (returnType == fullTaskName)
-            {
-                unpackedReturnType = "void";
-            }
-            else
-            {
-                unpackedReturnType = returnType.Substring(28, returnType.Length - 29);
-            }
+            int start = fullTaskName.Length + 1;
+            unpackedReturnType = returnType == fullTaskName ? "void" : returnType.Substring(start, returnType.Length - start - 1);
         }
         else
         {
@@ -56,10 +52,9 @@ internal sealed class RemoteProxyClassBuilder
         returnType = TrimNamespace(returnType);
         unpackedReturnType = TrimNamespace(unpackedReturnType);
         bool hasReturnValue = unpackedReturnType != "void";
-        string returnStatement = hasReturnValue ? "return " : "";
         string paramDefs = string.Join(", ", parameters.Select(x => $"{(x.IsParams ? "params " : "")}{TrimNamespace(x.Type)} {x.Name}"));
         string paramVals = string.Join(", ", parameters.Select(x => x.Name));
-        string genericsStatement = generics.Any() ? $"<{string.Join(", ", generics.Select(TrimNamespace))}>" : "";
+        string genericsStatement = generics.Count > 0 ? $"<{string.Join(", ", generics.Select(TrimNamespace))}>" : "";
         if (isAsync)
         {
             methods.Add($$"""

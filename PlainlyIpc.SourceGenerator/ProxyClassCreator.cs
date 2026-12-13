@@ -7,6 +7,11 @@ namespace PlainlyIpc.SourceGenerator;
 [Generator(LanguageNames.CSharp)]
 public sealed class ProxyClassCreator : IIncrementalGenerator
 {
+    private static readonly DiagnosticDescriptor unsupportedValueTask = new(
+        "PIPC001", "Unsupported RPC return type",
+        "Method '{0}.{1}' returns an unsupported ValueTask. Use Task or Task<T> instead.",
+        "PlainlyIpc", DiagnosticSeverity.Error, isEnabledByDefault: true);
+
     private sealed record ProxyMethodDefinition(string Name, string ReturnType, IReadOnlyList<string> Generics,
         IReadOnlyList<(string Type, string Name, bool IsParams)> Parameters);
 
@@ -113,6 +118,11 @@ public sealed class ProxyClassCreator : IIncrementalGenerator
             proxyTarget.InterfaceTypeName, proxyTarget.ClassName, proxyTarget.IsPartialClass, proxyTarget.Accessibility);
         foreach (var method in proxyTarget.Methods)
         {
+            if (RemoteProxyClassBuilder.IsValueTask(method.ReturnType))
+            {
+                context.ReportDiagnostic(Diagnostic.Create(unsupportedValueTask, Location.None, proxyTarget.InterfaceTypeName, method.Name));
+                return;
+            }
             builder.AddRemoteCall(method.Name, method.ReturnType, method.Generics, method.Parameters);
         }
         context.AddSource(GetHintName(proxyTarget), builder.ToString());

@@ -5,6 +5,22 @@ namespace PlainlyIpc.Internal;
 
 internal static class StreamExtensions
 {
+#if NETSTANDARD
+    public static Task WriteAsync(this Stream stream, byte[] data, CancellationToken cancellationToken = default)
+    {
+        return stream.WriteAsync(data, 0, data.Length, cancellationToken);
+    }
+#endif
+
+    public static async Task WriteFrameAsync(this Stream stream, byte[] data, AsyncLock sendLock, CancellationToken cancellationToken)
+    {
+        using var disposableLock = await sendLock.GetLockAsync(cancellationToken).ConfigureAwait(false);
+        var length = BitConverter.GetBytes(data.Length);
+        await stream.WriteAsync(length, cancellationToken).ConfigureAwait(false);
+        await stream.WriteAsync(data, cancellationToken).ConfigureAwait(false);
+        await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
+    }
+
     public static async Task ReadExactly(this Stream stream, byte[] buffer, int count)
     {
         int offset = 0;
@@ -34,13 +50,5 @@ internal static class StreamExtensions
             offset += read;
         }
     }
-
-#if NETSTANDARD
-    public static Task WriteAsync(this Stream stream, byte[] data)
-    {
-        return stream.WriteAsync(data, 0, data.Length);
-    }
-#endif
-
 
 }

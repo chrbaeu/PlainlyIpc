@@ -10,6 +10,7 @@ namespace PlainlyIpc.NamedPipe;
 internal sealed class NamedPipeClient : IDataHandler, IDisposable
 {
     private readonly CancellationTokenSource cancellationTokenSource = new();
+    private readonly AsyncLock sendLock = new();
     private readonly NamedPipeClientStream client;
     private bool isDisposed;
 
@@ -71,9 +72,7 @@ internal sealed class NamedPipeClient : IDataHandler, IDisposable
         if (!IsConnected) { throw new InvalidOperationException($"{nameof(NamedPipeClient)} must be connected to send data!"); }
         try
         {
-            await client.WriteAsync(BitConverter.GetBytes(data.Length)).ConfigureAwait(false);
-            await client.WriteAsync(data).ConfigureAwait(false);
-            await client.FlushAsync().ConfigureAwait(false);
+            await client.WriteFrameAsync(data, sendLock, cancellationTokenSource.Token).ConfigureAwait(false);
         }
         catch (Exception)
         {
@@ -85,10 +84,10 @@ internal sealed class NamedPipeClient : IDataHandler, IDisposable
     /// <inheritdoc/>
     public void Dispose()
     {
-        if (isDisposed) { return; }
-        isDisposed = true;
+        if (Interlocked.Exchange(ref isDisposed, true)) { return; }
         IsConnected = false;
         cancellationTokenSource.Cancel();
+        sendLock.Dispose();
         client.Dispose();
         cancellationTokenSource.Dispose();
         GC.SuppressFinalize(this);

@@ -82,8 +82,7 @@ internal sealed class ManagedTcpListener : IDisposable
     /// <inheritdoc/>
     public void Dispose()
     {
-        if (isDisposed) { return; }
-        isDisposed = true;
+        if (Interlocked.Exchange(ref isDisposed, true)) { return; }
         IsListening = false;
         cancellationTokenSource.Cancel();
         tcpListener.Stop();

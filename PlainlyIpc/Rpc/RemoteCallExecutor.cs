@@ -46,18 +46,17 @@ internal static class RemoteCallExecutor
             {
                 method = method.MakeGenericMethod(remoteCall.GenericArguments);
             }
+            var genericReturnType = method.ReturnType.IsGenericType ? method.ReturnType.GetGenericTypeDefinition() : null;
+            if (method.ReturnType == typeof(ValueTask) || genericReturnType == typeof(ValueTask<>))
+            {
+                return new RemoteError(remoteCall.Uuid, $"Method '{method.Name}' returns an unsupported ValueTask. Use Task or Task<T> instead.");
+            }
             object? resultOrTask = method.Invoke(instance, parameters);
             object? result = null;
-#if NET6_0_OR_GREATER
-            if (resultOrTask is ValueTask valueTask)
-            {
-                resultOrTask = valueTask.AsTask();
-            }
-#endif
             if (resultOrTask is Task task)
             {
                 await task.ConfigureAwait(false);
-                if (method.ReturnType.IsGenericType && method.ReturnType.GetGenericTypeDefinition() == typeof(Task<>))
+                if (genericReturnType == typeof(Task<>))
                 {
                     var resultProperty = resultOrTask.GetType().GetProperty("Result");
                     result = resultProperty?.GetValue(resultOrTask);

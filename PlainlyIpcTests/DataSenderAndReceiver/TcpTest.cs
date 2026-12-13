@@ -9,6 +9,19 @@ public class TcpTest
     private readonly IPEndPoint ipEndPoint = ConnectionAddressFactory.GetIpEndPoint();
 
     [Test]
+    public async Task AcceptedConnectionUsesPeerEndpoint()
+    {
+        using ManagedTcpListener listener = new(ipEndPoint);
+        TaskCompletionSource<ManagedTcpClient> connected = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        listener.IncomingTcpClient += (_, e) => connected.TrySetResult(e.TcpClient);
+        _ = listener.StartListenAsync();
+        using TcpClient peer = new(AddressFamily.InterNetwork);
+        await peer.ConnectAsync(ipEndPoint);
+        using var accepted = await connected.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await Assert.That(accepted.Endpoint).IsEqualTo((IPEndPoint)peer.Client.LocalEndPoint!);
+    }
+
+    [Test]
     public async Task ServerDisposeDisconnectsAllClients()
     {
         using ManagedTcpServer server = new(ipEndPoint);
