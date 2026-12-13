@@ -61,7 +61,7 @@ internal sealed class NamedPipeClient : IDataHandler, IDisposable
             throw new IOException($"Connecting to named pipe '{NamedPipeName}' failed!");
         }
         IsConnected = true;
-        _ = AcceptIncomingData();
+        _ = StartReceiveLoopAsync();
     }
 
     /// <inheritdoc/>
@@ -93,7 +93,7 @@ internal sealed class NamedPipeClient : IDataHandler, IDisposable
         GC.SuppressFinalize(this);
     }
 
-    private async Task AcceptIncomingData()
+    private async Task StartReceiveLoopAsync()
     {
         try
         {

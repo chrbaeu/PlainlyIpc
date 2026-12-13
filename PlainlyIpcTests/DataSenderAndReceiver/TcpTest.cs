@@ -9,6 +9,22 @@ public class TcpTest
     private readonly IPEndPoint ipEndPoint = ConnectionAddressFactory.GetIpEndPoint();
 
     [Test]
+    public async Task ServerReceivesFirstFrameImmediatelyAfterConnect()
+    {
+        using ManagedTcpServer server = new(ipEndPoint);
+        TaskCompletionSource<byte[]> received = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        server.DataReceived += (_, e) => received.TrySetResult(e.Data);
+        _ = server.StartAsync();
+
+        using ManagedTcpClient client = new(ipEndPoint);
+        await client.ConnectAsync();
+        await client.SendAsync([42]);
+
+        var data = await received.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await Assert.That(data.Single()).IsEqualTo((byte)42);
+    }
+
+    [Test]
     public async Task AcceptedConnectionUsesPeerEndpoint()
     {
         using ManagedTcpListener listener = new(ipEndPoint);

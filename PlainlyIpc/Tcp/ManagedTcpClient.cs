@@ -90,7 +90,6 @@ internal sealed class ManagedTcpClient : IDataHandler
         this.tcpClient = tcpClient;
         networkStream = tcpClient.GetStream();
         IsConnected = true;
-        _ = AcceptIncomingData();
     }
 
     /// <summary>
@@ -115,7 +114,7 @@ internal sealed class ManagedTcpClient : IDataHandler
         }
         networkStream = tcpClient.GetStream();
         IsConnected = true;
-        _ = AcceptIncomingData();
+        _ = StartReceiveLoopAsync();
     }
 
     /// <summary>
@@ -153,9 +152,9 @@ internal sealed class ManagedTcpClient : IDataHandler
         GC.SuppressFinalize(this);
     }
 
-    private async Task AcceptIncomingData()
+    internal async Task StartReceiveLoopAsync()
     {
-        if (networkStream is null) { throw new InvalidOperationException("AcceptIncomingData requires an open connection."); }
+        if (networkStream is null) { throw new InvalidOperationException($"{nameof(StartReceiveLoopAsync)} requires an open connection."); }
         try
         {
             byte[] lengthBuffer = new byte[sizeof(int)];

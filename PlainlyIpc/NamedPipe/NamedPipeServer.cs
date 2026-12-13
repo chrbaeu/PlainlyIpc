@@ -127,7 +127,7 @@ internal sealed class NamedPipeServer : IDataHandler, IDisposable
             {
                 await server.WaitForConnectionAsync(cancellationTokenSource.Token).ConfigureAwait(false);
                 IsConnected = true;
-                await AcceptIncomingData().ConfigureAwait(false);
+                await StartReceiveLoopAsync().ConfigureAwait(false);
                 if (IsActive)
                 {
 #if NETSTANDARD2_0
@@ -159,7 +159,7 @@ internal sealed class NamedPipeServer : IDataHandler, IDisposable
         }
     }
 
-    private async Task AcceptIncomingData()
+    private async Task StartReceiveLoopAsync()
     {
         try
         {

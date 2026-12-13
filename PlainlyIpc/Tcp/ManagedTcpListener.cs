@@ -121,7 +121,11 @@ internal sealed class ManagedTcpListener : IDisposable
                     tcpClient.Dispose();
                     throw;
                 }
-                _ = Task.Run(() => incomingClient(this, eventArgs)).ContinueWith(x =>
+                _ = Task.Run(() =>
+                {
+                    incomingClient(this, eventArgs);
+                    if (eventArgs.TcpClient.IsConnected) { _ = eventArgs.TcpClient.StartReceiveLoopAsync(); }
+                }).ContinueWith(x =>
                 {
                     if (x.IsFaulted)
                     {
