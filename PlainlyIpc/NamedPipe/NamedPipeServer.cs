@@ -147,7 +147,7 @@ internal sealed class NamedPipeServer : IDataHandler, IDisposable
         catch (Exception e)
         {
             IsActive = false;
-            ErrorOccurred?.Invoke(this, new(ErrorEventCode.UnexpectedError, "An unexpected error occurred. The named pipe server was stopped.", e));
+            ErrorOccurred.InvokeSafely(this, new(ErrorEventCode.UnexpectedError, "An unexpected error occurred. The named pipe server was stopped.", e));
         }
     }
 
@@ -155,7 +155,7 @@ internal sealed class NamedPipeServer : IDataHandler, IDisposable
     {
         return FrameReceiver.ReceiveAsync(server,
             e => DataReceived?.Invoke(this, e),
-            e => ErrorOccurred?.Invoke(this, e),
+            e => ErrorOccurred.InvokeSafely(this, e),
             () => connectedServer = null,
             cancellationTokenSource.Token);
     }

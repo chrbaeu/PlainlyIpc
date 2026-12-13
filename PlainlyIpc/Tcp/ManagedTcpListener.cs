@@ -130,7 +130,7 @@ internal sealed class ManagedTcpListener : IDisposable
                     catch (Exception e)
                     {
                         eventArgs.TcpClient.Dispose();
-                        ErrorOccurred?.Invoke(this, new(ErrorEventCode.EventHandlerError, "Calling the event handlers has thrown an exception.", e));
+                        ErrorOccurred.InvokeSafely(this, new(ErrorEventCode.EventHandlerError, "Calling the event handlers has thrown an exception.", e));
                         return;
                     }
                     if (eventArgs.TcpClient.IsConnected) { _ = eventArgs.TcpClient.StartReceiveLoopAsync(); }
@@ -144,7 +144,7 @@ internal sealed class ManagedTcpListener : IDisposable
         }
         catch (Exception e)
         {
-            ErrorOccurred?.Invoke(this, new(ErrorEventCode.UnexpectedError, "Server stopped", e));
+            ErrorOccurred.InvokeSafely(this, new(ErrorEventCode.UnexpectedError, "Server stopped", e));
             IsListening = false;
         }
     }

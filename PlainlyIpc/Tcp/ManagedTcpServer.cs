@@ -101,7 +101,7 @@ internal sealed class ManagedTcpServer : IDataHandler
 
     private void TcpListener_ErrorOccurred(object? sender, ErrorOccurredEventArgs e)
     {
-        ErrorOccurred?.Invoke(sender, e);
+        ErrorOccurred.InvokeSafely(sender, e);
     }
 
     private void TcpListener_IncomingTcpClient(object? sender, IncomingTcpClientEventArgs e)
@@ -133,7 +133,7 @@ internal sealed class ManagedTcpServer : IDataHandler
             }
             DisposeClient(client);
         }
-        ErrorOccurred?.Invoke(sender, e);
+        ErrorOccurred.InvokeSafely(sender, e);
     }
 
     private void TcpClient_DataReceived(object? sender, DataReceivedEventArgs e)

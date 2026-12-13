@@ -45,6 +45,7 @@ public class TcpTest
             }
             next.TrySetResult(e.TcpClient);
         };
+        listener.ErrorOccurred += (_, _) => throw new InvalidOperationException("Error handler failed.");
         listener.ErrorOccurred += (_, e) => error.TrySetResult(e);
         _ = listener.StartListenAsync();
 

@@ -63,15 +63,7 @@ internal static class FrameReceiver
                 }
                 catch (Exception e)
                 {
-                    try
-                    {
-                        onError(new(ErrorEventCode.EventHandlerError, "Calling the event handlers has thrown an exception.", e));
-                    }
-                    catch (Exception subscriberError)
-                    {
-                        // A failing error subscriber must not leave the writer waiting on a full channel.
-                        System.Diagnostics.Debug.WriteLine(subscriberError);
-                    }
+                    onError(new(ErrorEventCode.EventHandlerError, "Calling the event handlers has thrown an exception.", e));
                 }
             }
         }

@@ -10,6 +10,33 @@ public class NamedPipeTest
     private readonly string namedPipeName = ConnectionAddressFactory.GetNamedPipeName();
 
     [Test]
+    public async Task ThrowingErrorHandlerDoesNotPreventNotificationOrReconnect()
+    {
+        using NamedPipeServer server = new(namedPipeName);
+        TaskCompletionSource<ErrorEventCode> disconnected = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<byte[]> received = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        server.ErrorOccurred += (_, _) => throw new InvalidOperationException("Handler failed.");
+        server.ErrorOccurred += (_, e) => disconnected.TrySetResult(e.ErrorCode);
+        server.DataReceived += (_, e) => received.TrySetResult(e.Data);
+        _ = server.StartAsync();
+
+        using (NamedPipeClient first = new(namedPipeName))
+        {
+            await first.ConnectAsync();
+            await Assert.That(await RetryHelper.WaitUntilWithTimeoutAsync(() => server.IsConnected)).IsTrue();
+        }
+
+        var error = await disconnected.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await Assert.That(error).IsEqualTo(ErrorEventCode.ConnectionLost);
+
+        using NamedPipeClient second = new(namedPipeName);
+        await second.ConnectAsync();
+        await second.SendAsync([42]);
+        var data = await received.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await Assert.That(data.Single()).IsEqualTo((byte)42);
+    }
+
+    [Test]
     public async Task SendAndReceiveData()
     {
         TaskCompletionSource<byte[]> tsc = new(TaskCreationOptions.RunContinuationsAsynchronously);

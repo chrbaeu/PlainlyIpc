@@ -97,7 +97,7 @@ internal sealed class NamedPipeClient : IDataHandler, IDisposable
     {
         return FrameReceiver.ReceiveAsync(client,
             e => DataReceived?.Invoke(this, e),
-            e => ErrorOccurred?.Invoke(this, e),
+            e => ErrorOccurred.InvokeSafely(this, e),
             () => IsConnected = false,
             cancellationTokenSource.Token);
     }

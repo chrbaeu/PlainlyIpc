@@ -158,7 +158,7 @@ internal sealed class ManagedTcpClient : IDataHandler
         if (Interlocked.Exchange(ref receiveLoopStarted, true)) { return; }
         await FrameReceiver.ReceiveAsync(networkStream,
             e => DataReceived?.Invoke(this, e),
-            e => ErrorOccurred?.Invoke(this, e),
+            e => ErrorOccurred.InvokeSafely(this, e),
             () => IsConnected = false,
             cancellationTokenSource.Token).ConfigureAwait(false);
     }
