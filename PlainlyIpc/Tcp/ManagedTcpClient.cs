@@ -14,6 +14,7 @@ internal sealed class ManagedTcpClient : IDataHandler
     private readonly AsyncLock sendLock = new();
     private readonly TcpClient tcpClient;
     private NetworkStream? networkStream;
+    private bool receiveLoopStarted;
     private bool isDisposed;
 
     /// <inheritdoc/>
@@ -155,6 +156,7 @@ internal sealed class ManagedTcpClient : IDataHandler
     internal async Task StartReceiveLoopAsync()
     {
         if (networkStream is null) { throw new InvalidOperationException($"{nameof(StartReceiveLoopAsync)} requires an open connection."); }
+        if (Interlocked.Exchange(ref receiveLoopStarted, true)) { return; }
         try
         {
             byte[] lengthBuffer = new byte[sizeof(int)];

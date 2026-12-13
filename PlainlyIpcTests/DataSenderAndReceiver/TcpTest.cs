@@ -9,6 +9,37 @@ public class TcpTest
     private readonly IPEndPoint ipEndPoint = ConnectionAddressFactory.GetIpEndPoint();
 
     [Test]
+    public async Task IncomingHandlerFailureDisposesClientAndKeepsListenerRunning()
+    {
+        using ManagedTcpListener listener = new(ipEndPoint);
+        TaskCompletionSource<ErrorOccurredEventArgs> error = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<ManagedTcpClient> next = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        ManagedTcpClient? rejected = null;
+        listener.IncomingTcpClient += (_, e) =>
+        {
+            if (rejected is null)
+            {
+                rejected = e.TcpClient;
+                throw new InvalidOperationException("Rejected connection");
+            }
+            next.TrySetResult(e.TcpClient);
+        };
+        listener.ErrorOccurred += (_, e) => error.TrySetResult(e);
+        _ = listener.StartListenAsync();
+
+        using TcpClient first = new();
+        await first.ConnectAsync(ipEndPoint);
+        var failure = await error.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await Assert.That(failure.ErrorCode).IsEqualTo(ErrorEventCode.EventHandlerError);
+        await Assert.That(() => rejected!.SendAsync([1])).Throws<ObjectDisposedException>();
+
+        using TcpClient second = new();
+        await second.ConnectAsync(ipEndPoint);
+        using var accepted = await next.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await Assert.That(accepted.IsConnected).IsTrue();
+    }
+
+    [Test]
     public async Task ServerReceivesFirstFrameImmediatelyAfterConnect()
     {
         using ManagedTcpServer server = new(ipEndPoint);
@@ -22,6 +53,18 @@ public class TcpTest
 
         var data = await received.Task.WaitAsync(TimeSpan.FromSeconds(5));
         await Assert.That(data.Single()).IsEqualTo((byte)42);
+    }
+
+    [Test]
+    public async Task RepeatedReceiveLoopStartIsIgnored()
+    {
+        using ManagedTcpServer server = new(ipEndPoint);
+        _ = server.StartAsync();
+        using ManagedTcpClient client = new(ipEndPoint);
+        await client.ConnectAsync();
+
+        await client.StartReceiveLoopAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        await Assert.That(client.IsConnected).IsTrue();
     }
 
     [Test]
