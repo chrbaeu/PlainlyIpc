@@ -39,6 +39,22 @@ internal sealed class StreamExtensionsTests
     }
 
     [Test]
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2025", Justification = "Both writes are awaited through exception assertions.")]
+    public async Task FailedFlushClosesStreamBeforeQueuedWrite()
+    {
+        using var stream = new DelayedFlushStream();
+        using var sendLock = new AsyncLock();
+        var first = stream.WriteFrameAsync([1], sendLock, CancellationToken.None);
+        var second = stream.WriteFrameAsync([2], sendLock, CancellationToken.None);
+
+        stream.FlushGate.SetException(new IOException("Flush failed."));
+
+        await Assert.That(() => first.WaitAsync(TimeSpan.FromSeconds(5))).Throws<IOException>();
+        await Assert.That(() => second.WaitAsync(TimeSpan.FromSeconds(5))).Throws<ObjectDisposedException>();
+        await Assert.That(stream.ToArray().Length).IsEqualTo(sizeof(int) + 1);
+    }
+
+    [Test]
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2025", Justification = "This test deliberately disposes the lock with active and queued writes.")]
     public async Task DisposeRejectsQueuedAndNewWritesWhileActiveWriteFinishes()
     {

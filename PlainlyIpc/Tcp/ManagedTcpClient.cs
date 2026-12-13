@@ -130,10 +130,9 @@ internal sealed class ManagedTcpClient : IDataHandler
         {
             await networkStream.WriteFrameAsync(data, sendLock, cancellationTokenSource.Token).ConfigureAwait(false);
         }
-        catch (Exception)
+        catch
         {
             IsConnected = false;
-            await networkStream.DisposeAsync().ConfigureAwait(false);
             throw;
         }
     }

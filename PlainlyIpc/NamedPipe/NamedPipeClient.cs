@@ -74,10 +74,9 @@ internal sealed class NamedPipeClient : IDataHandler, IDisposable
         {
             await client.WriteFrameAsync(data, sendLock, cancellationTokenSource.Token).ConfigureAwait(false);
         }
-        catch (Exception)
+        catch
         {
             IsConnected = false;
-            await client.DisposeAsync().ConfigureAwait(false);
             throw;
         }
     }

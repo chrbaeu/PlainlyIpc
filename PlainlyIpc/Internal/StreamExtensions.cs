@@ -32,10 +32,25 @@ internal static class StreamExtensions
     public static async Task WriteFrameAsync(this Stream stream, byte[] data, AsyncLock sendLock, CancellationToken cancellationToken)
     {
         using var disposableLock = await sendLock.GetLockAsync(cancellationToken).ConfigureAwait(false);
-        var length = BitConverter.GetBytes(data.Length);
-        await stream.WriteAsync(length, cancellationToken).ConfigureAwait(false);
-        await stream.WriteAsync(data, cancellationToken).ConfigureAwait(false);
-        await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var length = BitConverter.GetBytes(data.Length);
+            await stream.WriteAsync(length, cancellationToken).ConfigureAwait(false);
+            await stream.WriteAsync(data, cancellationToken).ConfigureAwait(false);
+            await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            try
+            {
+                await stream.DisposeAsync().ConfigureAwait(false);
+            }
+            catch (Exception disposeError)
+            {
+                System.Diagnostics.Debug.WriteLine(disposeError);
+            }
+            throw;
+        }
     }
 
     public static async Task<byte[]> ReadFrameAsync(this Stream stream, byte[] lengthBuffer, CancellationToken cancellationToken)

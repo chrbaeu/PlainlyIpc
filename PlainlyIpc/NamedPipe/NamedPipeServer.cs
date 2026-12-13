@@ -99,10 +99,9 @@ internal sealed class NamedPipeServer : IDataHandler, IDisposable
         {
             await connection.WriteFrameAsync(data, sendLock, cancellationTokenSource.Token).ConfigureAwait(false);
         }
-        catch (Exception)
+        catch
         {
             Interlocked.CompareExchange(ref connectedServer, null, connection);
-            await connection.DisposeAsync().ConfigureAwait(false);
             throw;
         }
     }
