@@ -3,6 +3,17 @@
 public class TypeExtensionsTests
 {
     [Test]
+    [Arguments("InvalidType")]
+    [Arguments(" System.String")]
+    [Arguments("AssemblyName ")]
+    [Arguments("AssemblyName TypeName[invalid]")]
+    public async Task InvalidTypeStringIsRejected(string typeInfo)
+    {
+        await Assert.That(() => PlainlyIpc.Internal.TypeExtensions.GetTypeFromTypeString(typeInfo))
+            .Throws<ArgumentException>();
+    }
+
+    [Test]
     [Arguments(typeof(bool))]
     [Arguments(typeof(int))]
     [Arguments(typeof(string))]

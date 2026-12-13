@@ -158,23 +158,11 @@ internal sealed class ManagedTcpClient : IDataHandler
         if (networkStream is null) { throw new InvalidOperationException("AcceptIncomingData requires an open connection."); }
         try
         {
-            byte[] lenArray = new byte[4];
+            byte[] lengthBuffer = new byte[sizeof(int)];
             while (IsConnected && !cancellationTokenSource.Token.IsCancellationRequested)
             {
-                try
-                {
-                    await networkStream.ReadExactly(lenArray, 4, cancellationTokenSource.Token).ConfigureAwait(false);
-                }
-                catch (EndOfStreamException e)
-                {
-                    IsConnected = false;
-                    ErrorOccurred?.Invoke(this, new(ErrorEventCode.ConnectionLost, "The connection was lost.", e));
-                    break;
-                }
-                int dataLen = BitConverter.ToInt32(lenArray, 0);
-                byte[] dataArray = new byte[dataLen];
-                await networkStream.ReadExactly(dataArray, dataLen, cancellationTokenSource.Token).ConfigureAwait(false);
-                DataReceivedEventArgs eventArgs = new(dataArray);
+                var data = await networkStream.ReadFrameAsync(lengthBuffer, cancellationTokenSource.Token).ConfigureAwait(false);
+                DataReceivedEventArgs eventArgs = new(data);
                 _ = Task.Run(() => DataReceived?.Invoke(this, eventArgs)).ContinueWith(x =>
                 {
                     if (x.IsFaulted)
@@ -183,6 +171,11 @@ internal sealed class ManagedTcpClient : IDataHandler
                     }
                 }, TaskScheduler.Default);
             }
+        }
+        catch (EndOfStreamException e)
+        {
+            IsConnected = false;
+            ErrorOccurred?.Invoke(this, new(ErrorEventCode.ConnectionLost, "The connection was lost.", e));
         }
         catch (OperationCanceledException)
         {

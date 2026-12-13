@@ -155,7 +155,7 @@ internal sealed class NamedPipeServer : IDataHandler, IDisposable
         catch (Exception e)
         {
             IsActive = false;
-            ErrorOccurred?.Invoke(this, new(0, "A connection based error has occurred. The named pipe server is stopped.", e));
+            ErrorOccurred?.Invoke(this, new(ErrorEventCode.UnexpectedError, "An unexpected error occurred. The named pipe server was stopped.", e));
         }
     }
 
@@ -163,23 +163,11 @@ internal sealed class NamedPipeServer : IDataHandler, IDisposable
     {
         try
         {
-            byte[] lenArray = new byte[4];
+            byte[] lengthBuffer = new byte[sizeof(int)];
             while (IsConnected && !cancellationTokenSource.Token.IsCancellationRequested)
             {
-                try
-                {
-                    await server.ReadExactly(lenArray, 4, cancellationTokenSource.Token).ConfigureAwait(false);
-                }
-                catch (EndOfStreamException e)
-                {
-                    IsConnected = false;
-                    ErrorOccurred?.Invoke(this, new(ErrorEventCode.ConnectionLost, "The connection was lost.", e));
-                    break;
-                }
-                int dataLen = BitConverter.ToInt32(lenArray, 0);
-                byte[] dataArray = new byte[dataLen];
-                await server.ReadExactly(dataArray, dataLen, cancellationTokenSource.Token).ConfigureAwait(false);
-                DataReceivedEventArgs eventArgs = new(dataArray);
+                var data = await server.ReadFrameAsync(lengthBuffer, cancellationTokenSource.Token).ConfigureAwait(false);
+                DataReceivedEventArgs eventArgs = new(data);
                 _ = Task.Run(() => DataReceived?.Invoke(this, eventArgs)).ContinueWith(x =>
                 {
                     if (x.IsFaulted)
@@ -188,6 +176,11 @@ internal sealed class NamedPipeServer : IDataHandler, IDisposable
                     }
                 }, TaskScheduler.Default);
             }
+        }
+        catch (EndOfStreamException e)
+        {
+            IsConnected = false;
+            ErrorOccurred?.Invoke(this, new(ErrorEventCode.ConnectionLost, "The connection was lost.", e));
         }
         catch (OperationCanceledException)
         {

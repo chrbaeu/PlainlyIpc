@@ -5,7 +5,9 @@ namespace PlainlyIpc.Internal;
 
 internal static class TypeExtensions
 {
-    private static readonly Regex typeStringRegex = new("^([^ ]*) (([^ \\[]*)(\\[\\])*)(\\[(.*)\\]){0,1}$", RegexOptions.Compiled);
+    private static readonly Regex typeStringRegex = new(
+        @"\A(?<assemblyName>\S+) (?<typeName>[^\s\[\]]+(?:\[\])*)(?:\[(?<genericArguments>\[.+\])\])?\z",
+        RegexOptions.Compiled);
 
     public static string GetTypeString(this Type type)
     {
@@ -22,25 +24,29 @@ internal static class TypeExtensions
     {
         if (string.IsNullOrWhiteSpace(typeInfo)) { throw new ArgumentException("Invalid type info!", nameof(typeInfo)); }
         var match = typeStringRegex.Match(typeInfo);
-        if (!match.Success && match.Groups.Count >= 3 && match.Groups.Count <= 5) { throw new ArgumentException("Invalid type info!", nameof(typeInfo)); }
-        var type = Type.GetType(match.Groups[2].Value);
+        if (!match.Success) { throw new ArgumentException("Invalid type info!", nameof(typeInfo)); }
+
+        var assemblyName = match.Groups["assemblyName"].Value;
+        var typeName = match.Groups["typeName"].Value;
+        var genericArguments = match.Groups["genericArguments"];
+        var type = Type.GetType(typeName);
         if (type is null)
         {
-            var assemblyFilterString = match.Groups[1].Value + ",";
+            var assemblyFilterString = assemblyName + ",";
             bool predicate(Assembly x) => x.FullName?.StartsWith(assemblyFilterString, StringComparison.Ordinal) ?? false;
             var assembly = Array.Find(AppDomain.CurrentDomain.GetAssemblies(), predicate);
             if (assembly is null)
             {
                 var assemblies = GetAssemblies();
                 var refAssembly = assemblies.Find(predicate);
-                assembly = AppDomain.CurrentDomain.Load(refAssembly?.FullName ?? match.Groups[1].Value);
+                assembly = AppDomain.CurrentDomain.Load(refAssembly?.FullName ?? assemblyName);
             }
-            type = assembly?.GetType(match.Groups[2].Value);
+            type = assembly?.GetType(typeName);
         }
-        if (type is not null && !string.IsNullOrEmpty(match.Groups[6].Value))
+        if (type is not null && genericArguments.Success)
         {
-            var genericArguments = SplitGenericTypeArguments(match.Groups[6].Value);
-            type = type.MakeGenericType(genericArguments.Select(GetTypeFromTypeString).ToArray());
+            var arguments = SplitGenericTypeArguments(genericArguments.Value);
+            type = type.MakeGenericType(arguments.Select(GetTypeFromTypeString).ToArray());
         }
         return type ?? throw new ArgumentException("Invalid type info!", nameof(typeInfo));
     }

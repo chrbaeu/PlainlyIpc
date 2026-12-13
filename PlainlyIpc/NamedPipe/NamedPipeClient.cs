@@ -97,23 +97,11 @@ internal sealed class NamedPipeClient : IDataHandler, IDisposable
     {
         try
         {
-            byte[] lenArray = new byte[4];
+            byte[] lengthBuffer = new byte[sizeof(int)];
             while (IsConnected && !cancellationTokenSource.Token.IsCancellationRequested)
             {
-                try
-                {
-                    await client.ReadExactly(lenArray, 4, cancellationTokenSource.Token).ConfigureAwait(false);
-                }
-                catch (EndOfStreamException e)
-                {
-                    IsConnected = false;
-                    ErrorOccurred?.Invoke(this, new(ErrorEventCode.ConnectionLost, "The connection was lost.", e));
-                    break;
-                }
-                int dataLen = BitConverter.ToInt32(lenArray, 0);
-                byte[] dataArray = new byte[dataLen];
-                await client.ReadExactly(dataArray, dataLen, cancellationTokenSource.Token).ConfigureAwait(false);
-                DataReceivedEventArgs eventArgs = new(dataArray);
+                var data = await client.ReadFrameAsync(lengthBuffer, cancellationTokenSource.Token).ConfigureAwait(false);
+                DataReceivedEventArgs eventArgs = new(data);
                 _ = Task.Run(() => DataReceived?.Invoke(this, eventArgs)).ContinueWith(x =>
                 {
                     if (x.IsFaulted)
@@ -122,6 +110,11 @@ internal sealed class NamedPipeClient : IDataHandler, IDisposable
                     }
                 }, TaskScheduler.Default);
             }
+        }
+        catch (EndOfStreamException e)
+        {
+            IsConnected = false;
+            ErrorOccurred?.Invoke(this, new(ErrorEventCode.ConnectionLost, "The connection was lost.", e));
         }
         catch (OperationCanceledException)
         {

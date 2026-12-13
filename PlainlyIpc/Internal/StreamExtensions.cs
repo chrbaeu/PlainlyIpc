@@ -5,10 +5,21 @@ namespace PlainlyIpc.Internal;
 
 internal static class StreamExtensions
 {
-#if NETSTANDARD
+#if NETSTANDARD2_0
     public static Task WriteAsync(this Stream stream, byte[] data, CancellationToken cancellationToken = default)
     {
         return stream.WriteAsync(data, 0, data.Length, cancellationToken);
+    }
+
+    public static async Task ReadExactlyAsync(this Stream stream, byte[] buffer, CancellationToken cancellationToken = default)
+    {
+        int offset = 0;
+        while (offset < buffer.Length)
+        {
+            int read = await stream.ReadAsync(buffer, offset, buffer.Length - offset, cancellationToken).ConfigureAwait(false);
+            if (read == 0) { throw new EndOfStreamException(); }
+            offset += read;
+        }
     }
 #endif
 
@@ -21,34 +32,14 @@ internal static class StreamExtensions
         await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    public static async Task ReadExactly(this Stream stream, byte[] buffer, int count)
+    public static async Task<byte[]> ReadFrameAsync(this Stream stream, byte[] lengthBuffer, CancellationToken cancellationToken)
     {
-        int offset = 0;
-        while (offset < count)
-        {
-#if NETSTANDARD
-            int read = await stream.ReadAsync(buffer, offset, count - offset).ConfigureAwait(false);
-#else            
-            int read = await stream.ReadAsync(buffer.AsMemory(offset, count - offset)).ConfigureAwait(false);
-#endif
-            if (read == 0) { throw new EndOfStreamException($"The end of the stream was reached before all {count} bytes were read."); }
-            offset += read;
-        }
-    }
+        await stream.ReadExactlyAsync(lengthBuffer, cancellationToken).ConfigureAwait(false);
+        int length = BitConverter.ToInt32(lengthBuffer, 0);
+        if (length < 0) { throw new InvalidDataException("Negative frame length."); }
 
-    public static async Task ReadExactly(this Stream stream, byte[] buffer, int count, CancellationToken cancellationToken)
-    {
-        int offset = 0;
-        while (offset < count)
-        {
-#if NETSTANDARD
-            int read = await stream.ReadAsync(buffer, offset, count - offset, cancellationToken).ConfigureAwait(false);
-#else
-            int read = await stream.ReadAsync(buffer.AsMemory(offset, count - offset), cancellationToken).ConfigureAwait(false);
-#endif
-            if (read == 0) { throw new EndOfStreamException($"The end of the stream was reached before all {count} bytes were read."); }
-            offset += read;
-        }
+        byte[] data = new byte[length];
+        await stream.ReadExactlyAsync(data, cancellationToken).ConfigureAwait(false);
+        return data;
     }
-
 }

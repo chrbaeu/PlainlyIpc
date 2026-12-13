@@ -2,6 +2,35 @@ namespace PlainlyIpcTests.Internal;
 
 internal sealed class StreamExtensionsTests
 {
+    [Test]
+    public async Task ReadFrameAsyncPreservesFrameBoundaries()
+    {
+        using MemoryStream stream = new([.. BitConverter.GetBytes(0), .. BitConverter.GetBytes(2), 1, 2]);
+        byte[] lengthBuffer = new byte[sizeof(int)];
+
+        var empty = await stream.ReadFrameAsync(lengthBuffer, CancellationToken.None);
+        var data = await stream.ReadFrameAsync(lengthBuffer, CancellationToken.None);
+
+        await Assert.That(empty).IsEmpty();
+        await Assert.That(data.SequenceEqual(new byte[] { 1, 2 })).IsTrue();
+    }
+
+    [Test]
+    public async Task ReadFrameAsyncRejectsIncompletePayload()
+    {
+        using MemoryStream stream = new([.. BitConverter.GetBytes(2), 1]);
+        await Assert.That(() => stream.ReadFrameAsync(new byte[sizeof(int)], CancellationToken.None))
+            .Throws<EndOfStreamException>();
+    }
+
+    [Test]
+    public async Task ReadFrameAsyncRejectsNegativeLength()
+    {
+        using MemoryStream stream = new(BitConverter.GetBytes(-1));
+        await Assert.That(() => stream.ReadFrameAsync(new byte[sizeof(int)], CancellationToken.None))
+            .Throws<InvalidDataException>();
+    }
+
     private sealed class DelayedFlushStream : MemoryStream
     {
         public TaskCompletionSource FlushGate { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
