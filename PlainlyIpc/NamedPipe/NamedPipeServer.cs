@@ -1,4 +1,5 @@
-﻿using System.IO.Pipes;
+﻿using System.IO;
+using System.IO.Pipes;
 using System.Runtime.Versioning;
 using System.Security.AccessControl;
 using System.Security.Principal;
@@ -125,9 +126,16 @@ internal sealed class NamedPipeServer : IDataHandler, IDisposable
         {
             while (IsActive && !cancellationTokenSource.Token.IsCancellationRequested)
             {
-                await server.WaitForConnectionAsync(cancellationTokenSource.Token).ConfigureAwait(false);
-                connectedServer = server;
-                await StartReceiveLoopAsync().ConfigureAwait(false);
+                try
+                {
+                    await server.WaitForConnectionAsync(cancellationTokenSource.Token).ConfigureAwait(false);
+                    connectedServer = server;
+                    await StartReceiveLoopAsync().ConfigureAwait(false);
+                }
+                catch (IOException e) when (!isDisposed)
+                {
+                    ErrorOccurred.InvokeSafely(this, new(ErrorEventCode.UnexpectedError, "The named pipe connection failed.", e));
+                }
                 if (IsActive)
                 {
                     await server.DisposeAsync().ConfigureAwait(false);

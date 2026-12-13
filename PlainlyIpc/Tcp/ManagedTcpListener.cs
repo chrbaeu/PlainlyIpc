@@ -95,10 +95,11 @@ internal sealed class ManagedTcpListener : IDisposable
                 {
                     eventArgs = new(new(tcpClient));
                 }
-                catch
+                catch (Exception e)
                 {
                     tcpClient.Dispose();
-                    throw;
+                    ErrorOccurred.InvokeSafely(this, new(ErrorEventCode.UnexpectedError, "Initializing the incoming TCP client failed.", e));
+                    continue;
                 }
                 _ = Task.Run(() =>
                 {
