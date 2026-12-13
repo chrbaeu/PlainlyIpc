@@ -93,38 +93,13 @@ internal sealed class NamedPipeClient : IDataHandler, IDisposable
         GC.SuppressFinalize(this);
     }
 
-    private async Task StartReceiveLoopAsync()
+    private Task StartReceiveLoopAsync()
     {
-        try
-        {
-            byte[] lengthBuffer = new byte[sizeof(int)];
-            while (IsConnected && !cancellationTokenSource.Token.IsCancellationRequested)
-            {
-                var data = await client.ReadFrameAsync(lengthBuffer, cancellationTokenSource.Token).ConfigureAwait(false);
-                DataReceivedEventArgs eventArgs = new(data);
-                _ = Task.Run(() => DataReceived?.Invoke(this, eventArgs)).ContinueWith(x =>
-                {
-                    if (x.IsFaulted)
-                    {
-                        ErrorOccurred?.Invoke(this, new(ErrorEventCode.EventHandlerError, "Calling the event handlers has thrown an exception.", x.Exception));
-                    }
-                }, TaskScheduler.Default);
-            }
-        }
-        catch (EndOfStreamException e)
-        {
-            IsConnected = false;
-            ErrorOccurred?.Invoke(this, new(ErrorEventCode.ConnectionLost, "The connection was lost.", e));
-        }
-        catch (OperationCanceledException)
-        {
-            IsConnected = false;
-        }
-        catch (Exception e)
-        {
-            IsConnected = false;
-            ErrorOccurred?.Invoke(this, new(ErrorEventCode.UnexpectedError, "An error occurred while receiving data. The connection was lost.", e));
-        }
+        return FrameReceiver.ReceiveAsync(client,
+            e => DataReceived?.Invoke(this, e),
+            e => ErrorOccurred?.Invoke(this, e),
+            () => IsConnected = false,
+            cancellationTokenSource.Token);
     }
 
 }

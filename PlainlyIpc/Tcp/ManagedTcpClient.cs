@@ -1,5 +1,4 @@
-﻿using System.IO;
-using System.Net;
+﻿using System.Net;
 using System.Net.Sockets;
 using System.Threading;
 
@@ -157,36 +156,11 @@ internal sealed class ManagedTcpClient : IDataHandler
     {
         if (networkStream is null) { throw new InvalidOperationException($"{nameof(StartReceiveLoopAsync)} requires an open connection."); }
         if (Interlocked.Exchange(ref receiveLoopStarted, true)) { return; }
-        try
-        {
-            byte[] lengthBuffer = new byte[sizeof(int)];
-            while (IsConnected && !cancellationTokenSource.Token.IsCancellationRequested)
-            {
-                var data = await networkStream.ReadFrameAsync(lengthBuffer, cancellationTokenSource.Token).ConfigureAwait(false);
-                DataReceivedEventArgs eventArgs = new(data);
-                _ = Task.Run(() => DataReceived?.Invoke(this, eventArgs)).ContinueWith(x =>
-                {
-                    if (x.IsFaulted)
-                    {
-                        ErrorOccurred?.Invoke(this, new(ErrorEventCode.EventHandlerError, "Calling the event handlers has thrown an exception.", x.Exception));
-                    }
-                }, TaskScheduler.Default);
-            }
-        }
-        catch (EndOfStreamException e)
-        {
-            IsConnected = false;
-            ErrorOccurred?.Invoke(this, new(ErrorEventCode.ConnectionLost, "The connection was lost.", e));
-        }
-        catch (OperationCanceledException)
-        {
-            IsConnected = false;
-        }
-        catch (Exception e)
-        {
-            IsConnected = false;
-            ErrorOccurred?.Invoke(this, new(ErrorEventCode.UnexpectedError, "An error occurred while receiving data. The connection was lost.", e));
-        }
+        await FrameReceiver.ReceiveAsync(networkStream,
+            e => DataReceived?.Invoke(this, e),
+            e => ErrorOccurred?.Invoke(this, e),
+            () => IsConnected = false,
+            cancellationTokenSource.Token).ConfigureAwait(false);
     }
 
 }

@@ -99,7 +99,7 @@ The basis for serialization and deserialization is the `IObjectConverter` interf
 IObjectConverter objectConverter = new JsonObjectConverter();
 ```
 
-The library is developed mainly for ".net8.0" and newer but also supports ".netstandard2.0" and is designed for completely asynchronous IPC and RPC communication. Only the ".netstandard2.0" version has dependencies to other NuGet packages (The packages "System.Memory" and "System.Text.Json" are required to add some functionalities which were introduced in later .NET versions.).
+The library is designed for asynchronous IPC and RPC communication. Only the .NET Standard 2.0 build requires additional NuGet packages: `System.Memory`, `System.Text.Json` and `System.Threading.Channels`.
 
 > Warning: PlainlyIpc is still under development. 
 >
