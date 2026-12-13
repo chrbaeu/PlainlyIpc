@@ -367,56 +367,26 @@ public class TcpTest
     }
 
     [Test]
-    public async Task StartAndStopSendAndReceiveData()
+    public async Task DisposeEndsPendingAcceptAndReleasesPortImmediately()
     {
-        TaskCompletionSource<byte[]> tsc = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        TaskCompletionSource sendTsc = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        using ManagedTcpListener server = new(ipEndPoint);
+        using ManagedTcpListener first = new(ipEndPoint);
+        List<ErrorEventCode> errors = [];
+        first.ErrorOccurred += (_, e) => errors.Add(e.ErrorCode);
+        var listening = first.StartListenAsync();
+        first.Dispose();
 
-        var serverTask = server.StartListenAsync();
-        server.Stop();
-        await serverTask;
+        using ManagedTcpListener second = new(ipEndPoint);
+        TaskCompletionSource<ManagedTcpClient> connected = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        second.IncomingTcpClient += (_, e) => connected.TrySetResult(e.TcpClient);
+        _ = second.StartListenAsync();
 
-        server.IncomingTcpClient += (object? sender, IncomingTcpClientEventArgs e) =>
-        {
-            e.TcpClient.SendAsync(Encoding.UTF8.GetBytes(TestData.Text)).ContinueWith(completedTask =>
-            {
-                if (completedTask.IsFaulted)
-                {
-                    sendTsc.TrySetException(completedTask.Exception!.InnerExceptions);
-                    return;
-                }
+        await listening.WaitAsync(TimeSpan.FromSeconds(5));
+        await Assert.That(first.IsListening).IsFalse();
+        await Assert.That(errors).IsEmpty();
 
-                if (completedTask.IsCanceled)
-                {
-                    sendTsc.TrySetCanceled();
-                    return;
-                }
-
-                sendTsc.TrySetResult();
-            }, TaskScheduler.Default);
-        };
-        server.ErrorOccurred += (object? sender, ErrorOccurredEventArgs e) =>
-        {
-            Assert.Fail(e.Message);
-        };
-        _ = server.StartListenAsync();
-        await RetryHelper.WaitUntilWithTimeoutAsync(() => server.IsListening);
-
-        using ManagedTcpClient client = new(ipEndPoint);
-        client.DataReceived += (object? sender, DataReceivedEventArgs e) =>
-        {
-            tsc.TrySetResult(e.Data);
-        };
-        client.ErrorOccurred += (object? sender, ErrorOccurredEventArgs e) =>
-        {
-            Assert.Fail(e.Message);
-        };
-        await client.ConnectAsync();
-
-        var data = await tsc.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        await sendTsc.Task.WaitAsync(TimeSpan.FromSeconds(5));
-
-        await Assert.That(data).IsEquivalentTo(Encoding.UTF8.GetBytes(TestData.Text));
+        using TcpClient peer = new();
+        await peer.ConnectAsync(ipEndPoint);
+        using var accepted = await connected.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await Assert.That(accepted.IsConnected).IsTrue();
     }
 }

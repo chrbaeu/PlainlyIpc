@@ -10,7 +10,6 @@ namespace PlainlyIpc.Tcp;
 internal sealed class ManagedTcpListener : IDisposable
 {
     private readonly TcpListener tcpListener;
-    private CancellationTokenSource cancellationTokenSource = new();
     private bool isDisposed;
 
     /// <summary>
@@ -62,21 +61,7 @@ internal sealed class ManagedTcpListener : IDisposable
         if (IsListening) { return Task.CompletedTask; }
         if (backlog is null) { tcpListener.Start(); } else { tcpListener.Start(backlog.Value); }
         IsListening = true;
-        return Task.Run(WaitForClient);
-    }
-
-    /// <summary>
-    /// Stop listening for new clients.
-    /// </summary>
-    public void Stop()
-    {
-        if (isDisposed) { throw new ObjectDisposedException(nameof(ManagedTcpListener)); }
-        if (!IsListening) { return; }
-        IsListening = false;
-        cancellationTokenSource.Cancel();
-        tcpListener.Stop();
-        cancellationTokenSource.Dispose();
-        cancellationTokenSource = new();
+        return Task.Run(WaitForClientAsync);
     }
 
     /// <inheritdoc/>
@@ -84,29 +69,23 @@ internal sealed class ManagedTcpListener : IDisposable
     {
         if (Interlocked.Exchange(ref isDisposed, true)) { return; }
         IsListening = false;
-        cancellationTokenSource.Cancel();
         tcpListener.Stop();
 #if NET8_0_OR_GREATER
         tcpListener.Dispose();
 #endif
-        cancellationTokenSource.Dispose();
+        IncomingTcpClient = null;
         ErrorOccurred = null;
     }
 
-    private async Task WaitForClient()
+    private async Task WaitForClientAsync()
     {
         try
         {
-            while (IsListening && !cancellationTokenSource.Token.IsCancellationRequested)
+            while (!isDisposed)
             {
-#if NETSTANDARD2_0
-                TcpClient tcpClient = await Task.Factory.StartNew(l => ((TcpListener)l).AcceptTcpClientAsync(), tcpListener,
-                    cancellationTokenSource.Token, TaskCreationOptions.DenyChildAttach, TaskScheduler.Default).Unwrap().ConfigureAwait(false);
-#else
-                TcpClient tcpClient = await tcpListener.AcceptTcpClientAsync(cancellationTokenSource.Token).ConfigureAwait(false);
-#endif
+                TcpClient tcpClient = await tcpListener.AcceptTcpClientAsync().ConfigureAwait(false);
                 var incomingClient = IncomingTcpClient;
-                if (incomingClient is null)
+                if (isDisposed || incomingClient is null)
                 {
                     tcpClient.Dispose();
                     continue;
@@ -136,15 +115,16 @@ internal sealed class ManagedTcpListener : IDisposable
                     _ = eventArgs.TcpClient.StartReceiveLoopAsync();
                 });
             }
-            IsListening = false;
         }
-        catch (OperationCanceledException)
+        catch (Exception) when (isDisposed)
         {
-            IsListening = false;
         }
         catch (Exception e)
         {
             ErrorOccurred.InvokeSafely(this, new(ErrorEventCode.UnexpectedError, "Server stopped", e));
+        }
+        finally
+        {
             IsListening = false;
         }
     }
