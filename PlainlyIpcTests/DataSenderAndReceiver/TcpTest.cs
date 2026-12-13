@@ -9,7 +9,9 @@ public class TcpTest
     private readonly IPEndPoint ipEndPoint = ConnectionAddressFactory.GetIpEndPoint();
 
     [Test]
-    public async Task SendFailureEndsPendingReceiveAndReportsConnectionLostOnce()
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task SendFailureReportsConnectionLostOnce(bool startReceiveBeforeSend)
     {
         using TcpListener listener = new(ipEndPoint);
         listener.Start();
@@ -19,14 +21,34 @@ public class TcpTest
         using ManagedTcpClient client = new(socket);
         List<ErrorEventCode> errors = [];
         client.ErrorOccurred += (_, e) => errors.Add(e.ErrorCode);
-        var receiving = client.StartReceiveLoopAsync();
+        var receiving = startReceiveBeforeSend ? client.StartReceiveLoopAsync() : null;
 
         socket.Client.Shutdown(SocketShutdown.Send);
         await Assert.That(() => client.SendAsync([42])).Throws<IOException>();
+        receiving ??= client.StartReceiveLoopAsync();
         await receiving.WaitAsync(TimeSpan.FromSeconds(5));
 
         await Assert.That(client.IsConnected).IsFalse();
         await Assert.That(errors.SequenceEqual([ErrorEventCode.ConnectionLost])).IsTrue();
+    }
+
+    [Test]
+    public async Task DisposeBeforeReceiveLoopStartCompletesWithoutError()
+    {
+        using TcpListener listener = new(ipEndPoint);
+        listener.Start();
+        using TcpClient peer = new();
+        await peer.ConnectAsync(ipEndPoint);
+        using var socket = await listener.AcceptTcpClientAsync();
+        using ManagedTcpClient client = new(socket);
+        List<ErrorEventCode> errors = [];
+        client.ErrorOccurred += (_, e) => errors.Add(e.ErrorCode);
+
+        client.Dispose();
+        await client.StartReceiveLoopAsync().WaitAsync(TimeSpan.FromSeconds(5));
+
+        await Assert.That(client.IsConnected).IsFalse();
+        await Assert.That(errors).IsEmpty();
     }
 
     [Test]

@@ -154,13 +154,21 @@ internal sealed class ManagedTcpClient : IDataHandler
 
     internal async Task StartReceiveLoopAsync()
     {
+        if (isDisposed) { return; }
         if (networkStream is null) { throw new InvalidOperationException($"{nameof(StartReceiveLoopAsync)} requires an open connection."); }
         if (Interlocked.Exchange(ref receiveLoopStarted, true)) { return; }
-        await FrameReceiver.ReceiveAsync(networkStream,
-            e => DataReceived?.Invoke(this, e),
-            e => ErrorOccurred.InvokeSafely(this, e),
-            () => IsConnected = false,
-            cancellationTokenSource.Token).ConfigureAwait(false);
+
+        try
+        {
+            await FrameReceiver.ReceiveAsync(networkStream,
+                e => DataReceived?.Invoke(this, e),
+                e => ErrorOccurred.InvokeSafely(this, e),
+                () => IsConnected = false,
+                cancellationTokenSource.Token).ConfigureAwait(false);
+        }
+        catch (ObjectDisposedException) when (isDisposed)
+        {
+        }
     }
 
 }

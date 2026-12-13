@@ -133,7 +133,7 @@ internal sealed class ManagedTcpListener : IDisposable
                         ErrorOccurred.InvokeSafely(this, new(ErrorEventCode.EventHandlerError, "Calling the event handlers has thrown an exception.", e));
                         return;
                     }
-                    if (eventArgs.TcpClient.IsConnected) { _ = eventArgs.TcpClient.StartReceiveLoopAsync(); }
+                    _ = eventArgs.TcpClient.StartReceiveLoopAsync();
                 });
             }
             IsListening = false;
