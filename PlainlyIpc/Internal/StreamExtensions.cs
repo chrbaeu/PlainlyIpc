@@ -6,6 +6,12 @@ namespace PlainlyIpc.Internal;
 internal static class StreamExtensions
 {
 #if NETSTANDARD2_0
+    public static Task DisposeAsync(this Stream stream)
+    {
+        stream.Dispose();
+        return Task.CompletedTask;
+    }
+
     public static Task WriteAsync(this Stream stream, byte[] data, CancellationToken cancellationToken = default)
     {
         return stream.WriteAsync(data, 0, data.Length, cancellationToken);

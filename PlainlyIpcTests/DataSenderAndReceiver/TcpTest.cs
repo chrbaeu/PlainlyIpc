@@ -9,6 +9,27 @@ public class TcpTest
     private readonly IPEndPoint ipEndPoint = ConnectionAddressFactory.GetIpEndPoint();
 
     [Test]
+    public async Task SendFailureEndsPendingReceiveAndReportsConnectionLostOnce()
+    {
+        using TcpListener listener = new(ipEndPoint);
+        listener.Start();
+        using TcpClient peer = new();
+        await peer.ConnectAsync(ipEndPoint);
+        using var socket = await listener.AcceptTcpClientAsync();
+        using ManagedTcpClient client = new(socket);
+        List<ErrorEventCode> errors = [];
+        client.ErrorOccurred += (_, e) => errors.Add(e.ErrorCode);
+        var receiving = client.StartReceiveLoopAsync();
+
+        socket.Client.Shutdown(SocketShutdown.Send);
+        await Assert.That(() => client.SendAsync([42])).Throws<IOException>();
+        await receiving.WaitAsync(TimeSpan.FromSeconds(5));
+
+        await Assert.That(client.IsConnected).IsFalse();
+        await Assert.That(errors.SequenceEqual([ErrorEventCode.ConnectionLost])).IsTrue();
+    }
+
+    [Test]
     public async Task IncomingHandlerFailureDisposesClientAndKeepsListenerRunning()
     {
         using ManagedTcpListener listener = new(ipEndPoint);

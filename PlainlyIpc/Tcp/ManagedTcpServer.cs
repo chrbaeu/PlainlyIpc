@@ -28,7 +28,7 @@ internal sealed class ManagedTcpServer : IDataHandler
     {
         get
         {
-            lock (clientsLock) { return clients.Count > 0; }
+            lock (clientsLock) { return clients.Any(x => x.IsConnected); }
         }
     }
 
@@ -63,8 +63,8 @@ internal sealed class ManagedTcpServer : IDataHandler
         lock (clientsLock)
         {
             if (isDisposed) { throw new ObjectDisposedException(nameof(ManagedTcpServer)); }
-            if (clients.Count == 0) { throw new InvalidOperationException("There are no clients connected to which data can be sent."); }
-            connectedClients = clients.ToArray();
+            connectedClients = clients.Where(x => x.IsConnected).ToArray();
+            if (connectedClients.Length == 0) { throw new InvalidOperationException("There are no clients connected to which data can be sent."); }
         }
         await Task.WhenAll(connectedClients.Select(x => x.SendAsync(data))).ConfigureAwait(false);
     }

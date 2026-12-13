@@ -77,6 +77,7 @@ internal sealed class NamedPipeClient : IDataHandler, IDisposable
         catch (Exception)
         {
             IsConnected = false;
+            await client.DisposeAsync().ConfigureAwait(false);
             throw;
         }
     }

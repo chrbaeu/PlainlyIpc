@@ -15,6 +15,7 @@ internal sealed class NamedPipeServer : IDataHandler, IDisposable
     private readonly AsyncLock sendLock = new();
     private readonly Func<NamedPipeServerStream> createServer;
     private NamedPipeServerStream server;
+    private NamedPipeServerStream? connectedServer;
     private bool isDisposed;
 
     /// <inheritdoc/>
@@ -24,7 +25,7 @@ internal sealed class NamedPipeServer : IDataHandler, IDisposable
     public event EventHandler<ErrorOccurredEventArgs>? ErrorOccurred;
 
     /// <inheritdoc/>
-    public bool IsConnected { get; private set; }
+    public bool IsConnected => connectedServer is not null;
 
     /// <summary>
     /// The name of the named pipe.
@@ -92,15 +93,16 @@ internal sealed class NamedPipeServer : IDataHandler, IDisposable
     {
         if (isDisposed) { throw new ObjectDisposedException(nameof(NamedPipeServer)); }
         if (data is null) { throw new ArgumentNullException(nameof(data)); }
-        var connection = server;
-        if (!IsConnected) { throw new InvalidOperationException($"{nameof(NamedPipeServer)} must be connected to send data!"); }
+        var connection = connectedServer;
+        if (connection is null) { throw new InvalidOperationException($"{nameof(NamedPipeServer)} must be connected to send data!"); }
         try
         {
             await connection.WriteFrameAsync(data, sendLock, cancellationTokenSource.Token).ConfigureAwait(false);
         }
         catch (Exception)
         {
-            if (ReferenceEquals(connection, server)) { IsConnected = false; }
+            Interlocked.CompareExchange(ref connectedServer, null, connection);
+            await connection.DisposeAsync().ConfigureAwait(false);
             throw;
         }
     }
@@ -110,7 +112,7 @@ internal sealed class NamedPipeServer : IDataHandler, IDisposable
     {
         if (Interlocked.Exchange(ref isDisposed, true)) { return; }
         IsActive = false;
-        IsConnected = false;
+        connectedServer = null;
         cancellationTokenSource.Cancel();
         sendLock.Dispose();
         server.Dispose();
@@ -125,23 +127,15 @@ internal sealed class NamedPipeServer : IDataHandler, IDisposable
             while (IsActive && !cancellationTokenSource.Token.IsCancellationRequested)
             {
                 await server.WaitForConnectionAsync(cancellationTokenSource.Token).ConfigureAwait(false);
-                IsConnected = true;
+                connectedServer = server;
                 await StartReceiveLoopAsync().ConfigureAwait(false);
                 if (IsActive)
                 {
-#if NETSTANDARD2_0
-                    server.Dispose();
-#else
                     await server.DisposeAsync().ConfigureAwait(false);
-#endif
                     server = createServer();
                     if (isDisposed)
                     {
-#if NETSTANDARD2_0
-                        server.Dispose();
-#else
                         await server.DisposeAsync().ConfigureAwait(false);
-#endif
                     }
                 }
             }
@@ -163,7 +157,7 @@ internal sealed class NamedPipeServer : IDataHandler, IDisposable
         return FrameReceiver.ReceiveAsync(server,
             e => DataReceived?.Invoke(this, e),
             e => ErrorOccurred?.Invoke(this, e),
-            () => IsConnected = false,
+            () => connectedServer = null,
             cancellationTokenSource.Token);
     }
 

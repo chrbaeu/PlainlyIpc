@@ -31,7 +31,7 @@ internal static class FrameReceiver
         {
             // Local disposal interrupts pending reads and writes.
         }
-        catch (EndOfStreamException e)
+        catch (Exception e) when (e is IOException or ObjectDisposedException or OperationCanceledException)
         {
             error = new(ErrorEventCode.ConnectionLost, "The connection was lost.", e);
         }

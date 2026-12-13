@@ -133,6 +133,7 @@ internal sealed class ManagedTcpClient : IDataHandler
         catch (Exception)
         {
             IsConnected = false;
+            await networkStream.DisposeAsync().ConfigureAwait(false);
             throw;
         }
     }
