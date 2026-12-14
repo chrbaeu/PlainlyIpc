@@ -56,6 +56,50 @@ public class RpcTestServiceNpTest
         await Assert.That(genericGuidResult).IsEqualTo(guid);
     }
 
+    private interface IBaseService
+    {
+        int Read(int value);
+    }
+
+    private interface IOverloadedService : IBaseService
+    {
+        int Read(int first, int second);
+        int Read<T>(T value);
+        int Lookup(int id);
+        int Lookup(string name);
+    }
+
+    private sealed class OverloadedService : IOverloadedService
+    {
+        int IBaseService.Read(int value) => value;
+        public int Read(int first, int second) => first + second;
+        public int Read<T>(T value) => 42;
+        public int Lookup(int id) => id;
+        public int Lookup(string name) => name.Length;
+    }
+
+    [Test]
+    public async Task ResolvesInheritedExplicitAndOverloadedMethods()
+    {
+        server.RegisterService<IOverloadedService>(new OverloadedService());
+
+        var inherited = await client.ExecuteRemote<IOverloadedService, int>(x => ((IBaseService)x).Read(7));
+        var sum = await client.ExecuteRemote<IOverloadedService, int>(x => x.Read(2, 3));
+        var generic = await client.ExecuteRemote<IOverloadedService, int>(x => x.Read<int>(7));
+
+        await Assert.That(inherited).IsEqualTo(7);
+        await Assert.That(sum).IsEqualTo(5);
+        await Assert.That(generic).IsEqualTo(42);
+    }
+
+    [Test]
+    public async Task RejectsAmbiguousOverloads()
+    {
+        server.RegisterService<IOverloadedService>(new OverloadedService());
+        await Assert.That(() => client.ExecuteRemote<IOverloadedService, int>(x => x.Lookup(1)))
+            .Throws<RemoteException>();
+    }
+
     private interface INestedGenericService
     {
         T First<T>(Dictionary<string, List<T>> values);

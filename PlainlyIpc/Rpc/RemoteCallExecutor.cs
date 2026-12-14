@@ -4,32 +4,45 @@ namespace PlainlyIpc.Rpc;
 
 internal static class RemoteCallExecutor
 {
+    private static IEnumerable<MethodInfo> GetServiceMethods(Type serviceType)
+    {
+        const BindingFlags flags = BindingFlags.Public | BindingFlags.Instance;
+        var methods = serviceType.GetMethods(flags);
+        if (!serviceType.IsInterface) { return methods; }
+
+        return methods.Concat(serviceType.GetInterfaces().SelectMany(type => type.GetMethods(flags)));
+    }
+
     public static async Task<RemoteMessage> Execute(RemoteCall remoteCall, object instance, IObjectConverter objectConverter)
     {
         if (!remoteCall.InterfaceType.IsAssignableFrom(instance.GetType()))
         {
             return new RemoteError(remoteCall.Uuid, $"The instance is not a valid implementation of the interface '{remoteCall.InterfaceType.FullName}'.");
         }
-        MethodInfo? method = instance.GetType().GetRuntimeMethods().FirstOrDefault(x => x.Name.Split('.').Last() == remoteCall.MethodName);
-        if (method == null)
-        {
-            return new RemoteError(remoteCall.Uuid, $"Method '{remoteCall.MethodName}' not found in interface '{instance.GetType().FullName}'.");
-        }
-        if (method.GetGenericArguments().Length != remoteCall.GenericArguments.Length)
-        {
-            return new RemoteError(remoteCall.Uuid, $"Generic argument count mismatch for method '{remoteCall.MethodName}'.");
-        }
         try
         {
+            MethodInfo? method = null;
+            foreach (var candidate in GetServiceMethods(remoteCall.InterfaceType))
+            {
+                if (candidate.Name != remoteCall.MethodName ||
+                    candidate.GetGenericArguments().Length != remoteCall.GenericArguments.Length ||
+                    candidate.GetParameters().Length != remoteCall.Parameters.Length) { continue; }
+
+                if (method is not null)
+                {
+                    return new RemoteError(remoteCall.Uuid, $"Ambiguous RPC method '{remoteCall.MethodName}' on '{remoteCall.InterfaceType.FullName}'.");
+                }
+                method = candidate;
+            }
+            if (method is null)
+            {
+                return new RemoteError(remoteCall.Uuid, $"No matching method '{remoteCall.MethodName}' on '{remoteCall.InterfaceType.FullName}'.");
+            }
             if (method.IsGenericMethod)
             {
                 method = method.MakeGenericMethod(remoteCall.GenericArguments);
             }
             ParameterInfo[] paramInfoList = method.GetParameters();
-            if (paramInfoList.Length != remoteCall.Parameters.Length)
-            {
-                return new RemoteError(remoteCall.Uuid, $"Parameter count mismatch for method '{remoteCall.MethodName}'.");
-            }
             if (paramInfoList.Any(info => info.IsOut || info.ParameterType.IsByRef))
             {
                 return new RemoteError(remoteCall.Uuid, $"Method '{remoteCall.MethodName}' is not supported because it has ref or out parameters.");

@@ -108,6 +108,16 @@ internal sealed class IpcHandlerErrorTests
     }
 
     [Test]
+    public async Task RejectsMethodsOutsideRegisteredInterface()
+    {
+        var call = new RemoteCall(Guid.NewGuid(), typeof(IRpcTestService), nameof(object.ToString), [], []);
+        var result = await RemoteCallExecutor.Execute(call, new RpcTestService(), new JsonObjectConverter());
+
+        await Assert.That(result.MsgType).IsEqualTo(RemoteMsgType.RemoteError);
+        await Assert.That(result.Uuid).IsEqualTo(call.Uuid);
+    }
+
+    [Test]
     public async Task InvalidRpcParameterReturnsErrorForOriginalCall()
     {
         var call = new RemoteCall(Guid.NewGuid(), typeof(IRpcTestService), nameof(IRpcTestService.NoResultOp), [[0]], []);
