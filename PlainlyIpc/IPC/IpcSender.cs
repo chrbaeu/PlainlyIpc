@@ -33,10 +33,10 @@ public sealed class IpcSender : IIpcSender
         using var disposableLock = await sendLock.GetLockAsync().ConfigureAwait(false);
         try
         {
-            using MemoryStream memoryStream = new();
-            memoryStream.WriteByte((byte)IpcMessageType.RawData);
-            memoryStream.Write(data);
-            await dataSender.SendAsync(memoryStream.ToArray()).ConfigureAwait(false);
+            byte[] buffer = new byte[data.Length + 1];
+            buffer[0] = (byte)IpcMessageType.RawData;
+            data.CopyTo(buffer, 1);
+            await dataSender.SendAsync(buffer).ConfigureAwait(false);
         }
         catch (Exception e)
         {
@@ -50,10 +50,10 @@ public sealed class IpcSender : IIpcSender
         using var disposableLock = await sendLock.GetLockAsync().ConfigureAwait(false);
         try
         {
-            using MemoryStream memoryStream = new();
-            memoryStream.WriteByte((byte)IpcMessageType.RawData);
-            memoryStream.Write(data.Span);
-            await dataSender.SendAsync(memoryStream.ToArray()).ConfigureAwait(false);
+            byte[] buffer = new byte[data.Length + 1];
+            buffer[0] = (byte)IpcMessageType.RawData;
+            data.Span.CopyTo(buffer.AsSpan(1));
+            await dataSender.SendAsync(buffer).ConfigureAwait(false);
         }
         catch (Exception e)
         {
@@ -68,10 +68,11 @@ public sealed class IpcSender : IIpcSender
         using var disposableLock = await sendLock.GetLockAsync().ConfigureAwait(false);
         try
         {
-            using MemoryStream memoryStream = new();
-            memoryStream.WriteByte((byte)IpcMessageType.StringData);
-            memoryStream.WriteUtf8String(data);
-            await dataSender.SendAsync(memoryStream.ToArray()).ConfigureAwait(false);
+            // The final byte stays zero as the string terminator.
+            byte[] buffer = new byte[Encoding.UTF8.GetByteCount(data) + 2];
+            buffer[0] = (byte)IpcMessageType.StringData;
+            Encoding.UTF8.GetBytes(data, 0, data.Length, buffer, 1);
+            await dataSender.SendAsync(buffer).ConfigureAwait(false);
         }
         catch (Exception e)
         {
