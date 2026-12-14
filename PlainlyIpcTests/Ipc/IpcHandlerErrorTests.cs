@@ -46,6 +46,7 @@ internal sealed class IpcHandlerErrorTests
         var exception = new InvalidOperationException();
         List<ErrorOccurredEventArgs> errors = [];
         handler.MessageReceived += (_, _) => throw exception;
+        handler.ErrorOccurred += (_, _) => throw new InvalidOperationException();
         handler.ErrorOccurred += (_, e) => errors.Add(e);
 
         transport.Receive([(byte)IpcMessageType.RawData, 42]);
@@ -56,7 +57,7 @@ internal sealed class IpcHandlerErrorTests
     }
 
     [Test]
-    public async Task SynchronousErrorSubscriberExceptionPropagates()
+    public async Task ThrowingErrorSubscriberDoesNotBlockOtherSubscribers()
     {
         using TestTransport transport = new();
         using IpcHandler handler = new(transport, new JsonObjectConverter());
@@ -64,8 +65,27 @@ internal sealed class IpcHandlerErrorTests
         handler.ErrorOccurred += (_, _) => throw new InvalidOperationException();
         handler.ErrorOccurred += (_, _) => secondHandlerCalled = true;
 
-        await Assert.That(() => transport.Disconnect()).Throws<InvalidOperationException>();
-        await Assert.That(secondHandlerCalled).IsFalse();
+        transport.Disconnect();
+        await Assert.That(secondHandlerCalled).IsTrue();
+    }
+
+    [Test]
+    public async Task ReceiverRejectsUnknownTypesAndUnterminatedStringsAndContinues()
+    {
+        using TestTransport transport = new();
+        using IpcReceiver receiver = new(transport, new JsonObjectConverter());
+        List<ErrorEventCode> errors = [];
+        List<object?> messages = [];
+        receiver.ErrorOccurred += (_, _) => throw new InvalidOperationException();
+        receiver.ErrorOccurred += (_, e) => errors.Add(e.ErrorCode);
+        receiver.MessageReceived += (_, e) => messages.Add(e.Value);
+
+        transport.Receive([255, 0]);
+        transport.Receive([(byte)IpcMessageType.StringData, 65]);
+        transport.Receive([(byte)IpcMessageType.StringData, 0]);
+
+        await Assert.That(errors.SequenceEqual([ErrorEventCode.DataProcessingError, ErrorEventCode.DataProcessingError])).IsTrue();
+        await Assert.That(messages.Single()).IsEqualTo(string.Empty);
     }
 
     [Test]

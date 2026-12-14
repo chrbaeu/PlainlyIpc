@@ -55,6 +55,10 @@ public sealed class IpcReceiver : IIpcReceiver, IDisposable
             msgType = (IpcMessageType)args.Data[0];
             if (msgType == IpcMessageType.StringData)
             {
+                if (args.Data.Length < 2 || args.Data[args.Data.Length - 1] != 0)
+                {
+                    throw new InvalidDataException("Missing string terminator.");
+                }
                 type = typeof(string);
                 data = Encoding.UTF8.GetString(args.Data, 1, args.Data.Length - 2);
             }
@@ -64,15 +68,19 @@ public sealed class IpcReceiver : IIpcReceiver, IDisposable
                 type = TypeExtensions.GetTypeFromTypeString(memoryStream.ReadUtf8String());
                 data = objectConverter.Deserialize(memoryStream.ReadArray(), type);
             }
-            else
+            else if (msgType is IpcMessageType.RawData or IpcMessageType.RemoteMessage)
             {
                 type = typeof(Memory<byte>);
                 data = new Memory<byte>(args.Data, 1, args.Data.Length - 1);
             }
+            else
+            {
+                throw new InvalidDataException($"Unknown IPC message type: {msgType}.");
+            }
         }
         catch (Exception e)
         {
-            ErrorOccurred?.Invoke(this, new ErrorOccurredEventArgs(ErrorEventCode.DataProcessingError, "Processing of received data failed.", e));
+            ErrorOccurred.InvokeSafely(this, new ErrorOccurredEventArgs(ErrorEventCode.DataProcessingError, "Processing of received data failed.", e));
             return;
         }
         MessageReceived?.Invoke(this, new IpcMessageReceivedEventArgs(msgType, data, type));
@@ -80,7 +88,7 @@ public sealed class IpcReceiver : IIpcReceiver, IDisposable
 
     private void DataReceiver_ErrorOccurred(object? sender, ErrorOccurredEventArgs e)
     {
-        ErrorOccurred?.Invoke(this, e);
+        ErrorOccurred.InvokeSafely(this, e);
     }
 
 }

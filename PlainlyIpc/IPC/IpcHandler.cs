@@ -211,7 +211,7 @@ public sealed class IpcHandler : IIpcHandler
                 ? ErrorEventCode.DataProcessingError
                 : ErrorEventCode.EventHandlerError;
 
-            ErrorOccurred?.Invoke(this, new ErrorOccurredEventArgs(
+            ErrorOccurred.InvokeSafely(this, new ErrorOccurredEventArgs(
                 errorCode, "Processing the received message failed.", exception));
         }
     }
@@ -252,7 +252,7 @@ public sealed class IpcHandler : IIpcHandler
 
     private void Receiver_ErrorOccurred(object? sender, ErrorOccurredEventArgs e)
     {
-        ErrorOccurred?.Invoke(this, e);
+        ErrorOccurred.InvokeSafely(this, e);
     }
 
 }
