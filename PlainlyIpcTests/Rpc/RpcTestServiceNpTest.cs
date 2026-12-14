@@ -56,6 +56,25 @@ public class RpcTestServiceNpTest
         await Assert.That(genericGuidResult).IsEqualTo(guid);
     }
 
+    private interface INestedGenericService
+    {
+        T First<T>(Dictionary<string, List<T>> values);
+    }
+
+    private sealed class NestedGenericService : INestedGenericService
+    {
+        public T First<T>(Dictionary<string, List<T>> values) => values["items"][0];
+    }
+
+    [Test]
+    public async Task NestedGenericParameterIsDeserializedWithConcreteType()
+    {
+        server.RegisterService<INestedGenericService>(new NestedGenericService());
+        Dictionary<string, List<int>> values = new() { ["items"] = [42] };
+        var result = await client.ExecuteRemote<INestedGenericService, int>(x => x.First(values));
+        await Assert.That(result).IsEqualTo(42);
+    }
+
     [Test]
     public async Task AsyncFunctionsTest()
     {
