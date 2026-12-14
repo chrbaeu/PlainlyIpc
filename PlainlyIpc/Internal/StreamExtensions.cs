@@ -58,6 +58,8 @@ internal static class StreamExtensions
         await stream.ReadExactlyAsync(lengthBuffer, cancellationToken).ConfigureAwait(false);
         int length = BitConverter.ToInt32(lengthBuffer, 0);
         if (length < 0) { throw new InvalidDataException("Negative frame length."); }
+        int maxMessageSize = IPC.IpcFactory.MaxMessageSize;
+        if (length > maxMessageSize) { throw new InvalidDataException($"Frame exceeds {maxMessageSize} bytes."); }
 
         byte[] data = new byte[length];
         await stream.ReadExactlyAsync(data, cancellationToken).ConfigureAwait(false);
