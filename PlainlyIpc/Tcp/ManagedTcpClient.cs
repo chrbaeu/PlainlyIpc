@@ -23,7 +23,7 @@ internal sealed class ManagedTcpClient : IDataHandler
     public event EventHandler<ErrorOccurredEventArgs>? ErrorOccurred;
 
     /// <inheritdoc/>
-    public bool IsConnected { get; private set; }
+    public bool IsConnected { get => !Volatile.Read(ref isDisposed) && field; private set; }
 
     /// <summary>
     /// The network endpoint used by the client.

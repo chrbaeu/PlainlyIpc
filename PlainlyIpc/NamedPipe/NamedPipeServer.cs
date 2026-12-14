@@ -26,7 +26,7 @@ internal sealed class NamedPipeServer : IDataHandler, IDisposable
     public event EventHandler<ErrorOccurredEventArgs>? ErrorOccurred;
 
     /// <inheritdoc/>
-    public bool IsConnected => connectedServer is not null;
+    public bool IsConnected => !Volatile.Read(ref isDisposed) && connectedServer is not null;
 
     /// <summary>
     /// The name of the named pipe.
@@ -36,7 +36,7 @@ internal sealed class NamedPipeServer : IDataHandler, IDisposable
     /// <summary>
     /// Indicates if the named pipe server listens for incoming data. 
     /// </summary>
-    public bool IsActive { get; private set; }
+    public bool IsActive { get => !Volatile.Read(ref isDisposed) && field; private set; }
 
     /// <summary>
     /// Creates a named pipe server for the given named pipe name.
@@ -129,6 +129,7 @@ internal sealed class NamedPipeServer : IDataHandler, IDisposable
                 try
                 {
                     await server.WaitForConnectionAsync(cancellationTokenSource.Token).ConfigureAwait(false);
+                    if (isDisposed) { return; }
                     connectedServer = server;
                     await StartReceiveLoopAsync().ConfigureAwait(false);
                 }
@@ -148,9 +149,9 @@ internal sealed class NamedPipeServer : IDataHandler, IDisposable
             }
             IsActive = false;
         }
-        catch (OperationCanceledException)
+        catch (Exception e) when (isDisposed && e is OperationCanceledException or ObjectDisposedException or IOException)
         {
-            IsActive = false;
+            connectedServer = null;
         }
         catch (Exception e)
         {

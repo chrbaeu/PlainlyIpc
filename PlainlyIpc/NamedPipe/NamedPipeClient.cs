@@ -21,7 +21,7 @@ internal sealed class NamedPipeClient : IDataHandler, IDisposable
     public event EventHandler<ErrorOccurredEventArgs>? ErrorOccurred;
 
     /// <inheritdoc/>
-    public bool IsConnected { get; private set; }
+    public bool IsConnected { get => !Volatile.Read(ref isDisposed) && field; private set; }
 
     /// <summary>
     /// The name of the named pipe.
@@ -48,20 +48,15 @@ internal sealed class NamedPipeClient : IDataHandler, IDisposable
     {
         if (isDisposed) { throw new ObjectDisposedException(nameof(NamedPipeClient)); }
         if (IsConnected) { return; }
-        if (connectionTimeout <= 0)
-        {
-            await client.ConnectAsync().ConfigureAwait(false);
-        }
-        else
-        {
-            await client.ConnectAsync(connectionTimeout).ConfigureAwait(false);
-        }
+        var token = cancellationTokenSource.Token;
+        await client.ConnectAsync(connectionTimeout > 0 ? connectionTimeout : Timeout.Infinite, token).ConfigureAwait(false);
+        token.ThrowIfCancellationRequested();
         if (!client.IsConnected)
         {
             throw new IOException($"Connecting to named pipe '{NamedPipeName}' failed!");
         }
         IsConnected = true;
-        _ = StartReceiveLoopAsync();
+        _ = StartReceiveLoopAsync(token);
     }
 
     /// <inheritdoc/>
@@ -93,13 +88,13 @@ internal sealed class NamedPipeClient : IDataHandler, IDisposable
         GC.SuppressFinalize(this);
     }
 
-    private Task StartReceiveLoopAsync()
+    private Task StartReceiveLoopAsync(CancellationToken token)
     {
         return FrameReceiver.ReceiveAsync(client,
             e => DataReceived?.Invoke(this, e),
             e => ErrorOccurred.InvokeSafely(this, e),
             () => IsConnected = false,
-            cancellationTokenSource.Token);
+            token);
     }
 
 }
