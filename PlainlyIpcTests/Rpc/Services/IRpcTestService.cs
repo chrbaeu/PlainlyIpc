@@ -13,6 +13,9 @@ public interface IRpcTestService : IAdditionService
     public IEnumerable<int> Convert(params int[] values);
     public T Generic<T>(T value);
     public Task GetTask();
+#pragma warning disable CA1716 // Exercise keyword escaping in generated proxies.
+    public Task<int> @return(int @event, int @await);
+#pragma warning restore CA1716
     public int ThrowError(string test);
     public Task<ITestDataModel> Roundtrip(ITestDataModel dataModel);
 }

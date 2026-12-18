@@ -1,4 +1,5 @@
 ﻿using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using System.Threading;
 
@@ -110,8 +111,9 @@ public sealed class ProxyClassCreator : IIncrementalGenerator
             if (methodSymbol.IsStatic || methodSymbol.DeclaredAccessibility != Accessibility.Public) { continue; }
             var returnType = GetFullTypeString(methodSymbol.ReturnType);
             var generics = methodSymbol.TypeArguments.Select(GetFullTypeString).ToArray();
-            var parameters = methodSymbol.Parameters.Select(x => (Type: GetFullTypeString(x.Type), x.Name, x.IsParams)).ToArray();
-            proxyMethods.Add(new(methodSymbol.Name, returnType, generics, parameters));
+            var parameters = methodSymbol.Parameters.Select(x =>
+                (Type: GetFullTypeString(x.Type), Name: EscapeIdentifier(x.Name), x.IsParams)).ToArray();
+            proxyMethods.Add(new(EscapeIdentifier(methodSymbol.Name), returnType, generics, parameters));
         }
         return new ProxyClassDefinition(fullNamespace, interfaceNamespace, interfaceTypeName, className, accessibility, isClass, proxyMethods);
     }
@@ -119,7 +121,7 @@ public sealed class ProxyClassCreator : IIncrementalGenerator
     private static void Generate(SourceProductionContext context, ProxyClassDefinition proxyTarget)
     {
         var builder = new RemoteProxyClassBuilder(proxyTarget.FullNamespace, proxyTarget.InterfaceNamespace,
-            proxyTarget.InterfaceTypeName, proxyTarget.ClassName, proxyTarget.IsPartialClass, proxyTarget.Accessibility);
+            proxyTarget.InterfaceTypeName, EscapeIdentifier(proxyTarget.ClassName), proxyTarget.IsPartialClass, proxyTarget.Accessibility);
         foreach (var method in proxyTarget.Methods)
         {
             context.CancellationToken.ThrowIfCancellationRequested();
@@ -139,6 +141,11 @@ public sealed class ProxyClassCreator : IIncrementalGenerator
         var prefix = string.IsNullOrWhiteSpace(proxyTarget.FullNamespace) ? proxyTarget.ClassName : $"{proxyTarget.FullNamespace}.{proxyTarget.ClassName}";
         return $"{prefix.Replace('<', '_').Replace('>', '_').Replace(',', '_').Replace(' ', '_')}.g.cs";
     }
+
+    private static string EscapeIdentifier(string name) =>
+        SyntaxFacts.GetKeywordKind(name) != SyntaxKind.None || SyntaxFacts.GetContextualKeywordKind(name) != SyntaxKind.None
+            ? "@" + name
+            : name;
 
     private static string GetFullTypeString(ISymbol symbol) => symbol.ToDisplayString(fullyQualifiedFormat);
 }

@@ -53,6 +53,13 @@ public class RpcTestServiceProxyTcpTest
     }
 
     [Test]
+    public async Task ProxyEscapesKeywordIdentifiers()
+    {
+        var result = await proxy.@return(@event: 9, @await: 4);
+        await Assert.That(result).IsEqualTo(5);
+    }
+
+    [Test]
     public async Task BasicFunctionsTest()
     {
         var addResult = await proxy.AddAsync(4, 5);
