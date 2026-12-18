@@ -47,7 +47,7 @@ public sealed class ProxyClassCreator : IIncrementalGenerator
                 /// Attribute for automatic generation of proxy classes.
                 /// </summary>
                 [AttributeUsage(AttributeTargets.Interface | AttributeTargets.Class)]
-                public sealed class GenerateProxyAttribute : Attribute
+                internal sealed class GenerateProxyAttribute : Attribute
                 {
                 }
             }

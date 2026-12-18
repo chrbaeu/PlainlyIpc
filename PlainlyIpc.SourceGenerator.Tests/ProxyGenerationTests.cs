@@ -3,6 +3,14 @@ namespace PlainlyIpc.SourceGenerator.Tests;
 internal sealed class ProxyGenerationTests
 {
     [Test]
+    public async Task GeneratesInternalProxyAttribute()
+    {
+        var result = GeneratorTestHelper.Run("");
+        var attribute = result.GeneratedSources.Single(s => s.HintName == "GenerateProxyAttribute.g.cs");
+        await Assert.That(attribute.SourceText.ToString().Contains("internal sealed class GenerateProxyAttribute")).IsTrue();
+    }
+
+    [Test]
     [Arguments("Task Send(string text);", "proxy.Send(\"hello\")")]
     [Arguments("int Add(int x, int y);", "proxy.AddAsync(1, 2)")]
     [Arguments("T Echo<T>(T value);", "proxy.EchoAsync<int>(42)")]
