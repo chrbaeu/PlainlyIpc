@@ -15,7 +15,7 @@ internal static class GeneratorTestHelper
             typeof(System.Linq.Expressions.Expression).Assembly.Location,
             typeof(IIpcHandler).Assembly.Location
         }.Select(path => MetadataReference.CreateFromFile(path)),
-        options: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        options: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true));
 
     public static GeneratorDriver CreateDriver() =>
         CSharpGeneratorDriver.Create(new ProxyClassCreator().AsSourceGenerator());

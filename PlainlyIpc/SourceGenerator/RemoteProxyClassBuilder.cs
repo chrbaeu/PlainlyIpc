@@ -30,24 +30,28 @@ internal sealed class RemoteProxyClassBuilder
         returnType == "System.Threading.Tasks.ValueTask" ||
         returnType.StartsWith("System.Threading.Tasks.ValueTask<", StringComparison.Ordinal);
 
+    private const string FullTaskName = "System.Threading.Tasks.Task";
+
+    public static bool IsTask(string returnType) =>
+        returnType == FullTaskName || returnType.StartsWith(FullTaskName + "<", StringComparison.Ordinal);
+
     public void AddRemoteCall(string methodName, string returnType, IReadOnlyList<string> generics, IReadOnlyList<(string Type, string Name, bool IsParams)> parameters)
     {
         if (IsValueTask(returnType))
         {
             throw new NotSupportedException($"Method '{methodName}' returns an unsupported ValueTask. Use Task or Task<T> instead.");
         }
-        const string fullTaskName = "System.Threading.Tasks.Task";
         if (returnType == "System.Void") { returnType = "void"; }
         string unpackedReturnType = returnType;
-        bool isAsync = returnType == fullTaskName || returnType.StartsWith(fullTaskName + "<", StringComparison.Ordinal);
+        bool isAsync = IsTask(returnType);
         if (isAsync)
         {
-            int start = fullTaskName.Length + 1;
-            unpackedReturnType = returnType == fullTaskName ? "void" : returnType.Substring(start, returnType.Length - start - 1);
+            int start = FullTaskName.Length + 1;
+            unpackedReturnType = returnType == FullTaskName ? "void" : returnType.Substring(start, returnType.Length - start - 1);
         }
         else
         {
-            returnType = returnType == "void" ? fullTaskName : $"{fullTaskName}<{returnType}>";
+            returnType = returnType == "void" ? FullTaskName : $"{FullTaskName}<{returnType}>";
         }
         returnType = TrimNamespace(returnType);
         unpackedReturnType = TrimNamespace(unpackedReturnType);

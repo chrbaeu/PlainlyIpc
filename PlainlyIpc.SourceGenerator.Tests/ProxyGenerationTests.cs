@@ -7,6 +7,9 @@ internal sealed class ProxyGenerationTests
     [Arguments("int Add(int x, int y);", "proxy.AddAsync(1, 2)")]
     [Arguments("T Echo<T>(T value);", "proxy.EchoAsync<int>(42)")]
     [Arguments("Task @return(int @event);", "proxy.@return(@event: 1)")]
+    [Arguments("int Read(int id); Task<int> ReadAsync(string name);", "proxy.ReadAsync(1)")]
+    [Arguments("Task Read(); Task ReadAsync();", "proxy.ReadAsync()")]
+    [Arguments("static int Version => 1; Task Run();", "proxy.Run()")]
     [Arguments("void Save(int x); void Save(int x, int y); void Save<T>(T x);", "proxy.SaveAsync<string>(\"a\")")]
     public async Task GeneratesCallableProxy(string methods, string call)
     {
