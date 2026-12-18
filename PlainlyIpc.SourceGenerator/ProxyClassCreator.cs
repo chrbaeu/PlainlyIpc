@@ -101,9 +101,10 @@ public sealed class ProxyClassCreator : IIncrementalGenerator
             _ => "private"
         };
         List<ProxyMethodDefinition> proxyMethods = [];
-        foreach (var methodSymbol in interfaceTypeSymbol.GetMembers().OfType<IMethodSymbol>())
+        var interfaces = interfaceTypeSymbol.AllInterfaces.Prepend(interfaceTypeSymbol);
+        foreach (var methodSymbol in interfaces.SelectMany(type => type.GetMembers()).OfType<IMethodSymbol>())
         {
-            if (methodSymbol.IsStatic) { continue; }
+            if (methodSymbol.IsStatic || methodSymbol.DeclaredAccessibility != Accessibility.Public) { continue; }
             var returnType = GetFullTypeString(methodSymbol.ReturnType);
             var generics = methodSymbol.TypeArguments.Select(GetFullTypeString).ToArray();
             var parameters = methodSymbol.Parameters.Select(x => (Type: GetFullTypeString(x.Type), x.Name, x.IsParams)).ToArray();

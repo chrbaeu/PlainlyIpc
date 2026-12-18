@@ -1,9 +1,13 @@
 ﻿namespace PlainlyIpcTests.Rpc.Services;
 
-[PlainlyIpc.SourceGenerator.GenerateProxy]
-public interface IRpcTestService
+public interface IAdditionService
 {
     public int Add(int a, int b);
+}
+
+[PlainlyIpc.SourceGenerator.GenerateProxy]
+public interface IRpcTestService : IAdditionService
+{
     public void NoResultOp(int x);
     public Task<int> Sum(IEnumerable<int> values);
     public IEnumerable<int> Convert(params int[] values);
