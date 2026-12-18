@@ -82,7 +82,7 @@ RemoteProxyCreator.CreateProxyClass<TInterface>(outputFolderPath, fullNamespace)
 ```
 Or via the "Chriffizient.PlainlyIpc.SourceGenerator" package. This provides a `[GenerateProxy]` attribute that can be applied to remote interfaces or partial classes that implement a remote interface. The source generator then generates the proxy implementations of the functions defined in the remote interface automatically.
 ```csharp
-[GenerateProxy] // Generates 'MyRemoteFunctionsInterfaceRemoteProxy' class in 'MyRemoteFunctionsInterfaceRemoteProxy.g.cs'
+[GenerateProxy] // Generates the 'MyRemoteFunctionsInterfaceRemoteProxy' class
 public interface IMyRemoteFunctionsInterface {
 	Task MyFunction();
 }

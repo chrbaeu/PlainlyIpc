@@ -17,7 +17,7 @@ public sealed class ProxyClassCreator : IIncrementalGenerator
         IReadOnlyList<(string Type, string Name, bool IsParams)> Parameters);
 
     private sealed record ProxyClassDefinition(string FullNamespace, string InterfaceNamespace, string InterfaceTypeName, string ClassName,
-        string Accessibility, bool IsPartialClass, IReadOnlyList<ProxyMethodDefinition> Methods);
+        string Accessibility, bool IsPartialClass, IReadOnlyList<ProxyMethodDefinition> Methods, string HintName);
 
     private static readonly SymbolDisplayFormat fullyQualifiedFormat = new(
         globalNamespaceStyle: SymbolDisplayGlobalNamespaceStyle.Omitted,
@@ -115,7 +115,8 @@ public sealed class ProxyClassCreator : IIncrementalGenerator
                 (Type: GetFullTypeString(x.Type), Name: EscapeIdentifier(x.Name), x.IsParams)).ToArray();
             proxyMethods.Add(new(EscapeIdentifier(methodSymbol.Name), returnType, generics, parameters));
         }
-        return new ProxyClassDefinition(fullNamespace, interfaceNamespace, interfaceTypeName, className, accessibility, isClass, proxyMethods);
+        return new ProxyClassDefinition(fullNamespace, interfaceNamespace, interfaceTypeName, className,
+            accessibility, isClass, proxyMethods, GetHintName(namedTypeSymbol, fullNamespace));
     }
 
     private static void Generate(SourceProductionContext context, ProxyClassDefinition proxyTarget)
@@ -133,13 +134,20 @@ public sealed class ProxyClassCreator : IIncrementalGenerator
             builder.AddRemoteCall(method.Name, method.ReturnType, method.Generics, method.Parameters);
         }
         context.CancellationToken.ThrowIfCancellationRequested();
-        context.AddSource(GetHintName(proxyTarget), builder.ToString());
+        context.AddSource(proxyTarget.HintName, builder.ToString());
     }
 
-    private static string GetHintName(ProxyClassDefinition proxyTarget)
+    private static string GetHintName(INamedTypeSymbol target, string fullNamespace)
     {
-        var prefix = string.IsNullOrWhiteSpace(proxyTarget.FullNamespace) ? proxyTarget.ClassName : $"{proxyTarget.FullNamespace}.{proxyTarget.ClassName}";
-        return $"{prefix.Replace('<', '_').Replace('>', '_').Replace(',', '_').Replace(' ', '_')}.g.cs";
+        // Different source types can map to the same proxy class name.
+        var name = target.MetadataName;
+        for (var parent = target.ContainingType; parent is not null; parent = parent.ContainingType)
+        {
+            name = $"{parent.MetadataName}+{name}";
+        }
+        if (fullNamespace.Length > 0) { name = $"{fullNamespace}.{name}"; }
+
+        return $"{name.Replace('`', '-')}.g.cs";
     }
 
     private static string EscapeIdentifier(string name) =>
