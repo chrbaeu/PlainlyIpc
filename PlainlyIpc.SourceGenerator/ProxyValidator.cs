@@ -5,6 +5,22 @@ namespace PlainlyIpc.SourceGenerator;
 
 internal static class ProxyValidator
 {
+    public static string? GetProxyAccessibility(INamedTypeSymbol target)
+    {
+        if (target.TypeKind == TypeKind.Class && target.ContainingType is not null) { return null; }
+        var accessibility = "public";
+        for (var type = target; type is not null; type = type.ContainingType)
+        {
+            if (type.IsFileLocal || type.Arity > 0) { return null; }
+            if (type.DeclaredAccessibility is Accessibility.Internal or Accessibility.ProtectedOrInternal)
+            {
+                accessibility = "internal";
+            }
+            else if (type.DeclaredAccessibility != Accessibility.Public) { return null; }
+        }
+        return accessibility;
+    }
+
     public static List<(IMethodSymbol Method, bool IsAsync, ITypeSymbol? ResultType)> ValidateMembers(
         INamedTypeSymbol target, INamedTypeSymbol interfaceType, string interfaceName, Location fallback,
         List<Diagnostic> diagnostics, Compilation compilation, CancellationToken token)
@@ -21,6 +37,23 @@ internal static class ProxyValidator
             else if (member is IPropertySymbol or IEventSymbol or IMethodSymbol { IsStatic: true, AssociatedSymbol: null })
             {
                 Report(ProxyDiagnostics.UnsupportedMember, member, member.Name);
+            }
+        }
+
+        if (target.TypeKind == TypeKind.Class)
+        {
+            foreach (var member in target.GetMembers("ipcHandler"))
+            {
+                Report(ProxyDiagnostics.ProxyFieldCollision, member, member.Name);
+            }
+            var handler = compilation.GetTypeByMetadataName("PlainlyIpc.Interfaces.IIpcHandler");
+            foreach (var constructor in target.InstanceConstructors)
+            {
+                if (constructor.Parameters is [{ RefKind: RefKind.None } parameter] &&
+                    SymbolEqualityComparer.Default.Equals(parameter.Type, handler))
+                {
+                    Report(ProxyDiagnostics.ProxyConstructorCollision, constructor, target.Name);
+                }
             }
         }
 
@@ -63,6 +96,24 @@ internal static class ProxyValidator
             }
             var isTask = Matches(task);
             var isGenericTask = Matches(genericTask);
+            if (symbol.Name == "ipcHandler")
+            {
+                Report(ProxyDiagnostics.ProxyFieldCollision, symbol, symbol.Name);
+            }
+            if (target.TypeKind == TypeKind.Class)
+            {
+                if (symbol.Name == target.Name)
+                {
+                    Report(ProxyDiagnostics.ProxyMethodCollision, target, target.Name);
+                }
+                foreach (var member in target.GetMembers(symbol.Name))
+                {
+                    if (ConflictsWithMethod(symbol, member))
+                    {
+                        Report(ProxyDiagnostics.ProxyMethodCollision, member, member.Name);
+                    }
+                }
+            }
             if (!isTask && !isGenericTask && HasAsyncCollision(symbol, byName[symbol.Name + "Async"], target))
             {
                 Report(ProxyDiagnostics.AsyncMethodCollision, symbol, symbol.Name);
@@ -88,18 +139,21 @@ internal static class ProxyValidator
     {
         if (target.TypeKind == TypeKind.Class)
         {
-            candidates = candidates.Concat(target.GetMembers(method.Name + "Async").OfType<IMethodSymbol>());
+            if (target.Name == method.Name + "Async") { return true; }
+            if (target.GetMembers(method.Name + "Async").Any(member => ConflictsWithMethod(method, member))) { return true; }
         }
-        foreach (var candidate in candidates)
-        {
-            if (candidate.Arity != method.Arity || candidate.Parameters.Length != method.Parameters.Length ||
-                candidate.Parameters.Any(p => p.RefKind != RefKind.None)) { continue; }
+        return candidates.Any(candidate => ConflictsWithMethod(method, candidate));
+    }
 
-            // Compare generic methods using the same type parameters, regardless of their names.
-            var other = candidate.IsGenericMethod ? candidate.Construct(method.TypeArguments.ToArray()) : candidate;
-            if (method.Parameters.Select(p => p.Type).SequenceEqual(
-                other.Parameters.Select(p => p.Type), SymbolEqualityComparer.Default)) { return true; }
-        }
-        return false;
+    private static bool ConflictsWithMethod(IMethodSymbol method, ISymbol member)
+    {
+        if (member is not IMethodSymbol candidate) { return true; }
+        if (candidate.Arity != method.Arity || candidate.Parameters.Length != method.Parameters.Length ||
+            candidate.Parameters.Any(p => p.RefKind != RefKind.None)) { return false; }
+
+        // Compare generic methods using the same type parameters, regardless of their names.
+        var other = candidate.IsGenericMethod ? candidate.Construct(method.TypeArguments.ToArray()) : candidate;
+        return method.Parameters.Select(p => p.Type).SequenceEqual(
+            other.Parameters.Select(p => p.Type), SymbolEqualityComparer.Default);
     }
 }

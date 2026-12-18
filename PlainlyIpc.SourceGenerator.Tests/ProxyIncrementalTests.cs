@@ -4,10 +4,13 @@ namespace PlainlyIpc.SourceGenerator.Tests;
 
 internal sealed class ProxyIncrementalTests
 {
-    private const string Contracts = """
+    private const string Service = """
         using PlainlyIpc.SourceGenerator;
         [GenerateProxy]
         public interface IService { int Read(int id); void Save(); }
+        """;
+    private const string Contracts = Service + """
+
         [GenerateProxy]
         public interface IOther { T Echo<T>(T value); }
         """;
@@ -26,8 +29,8 @@ internal sealed class ProxyIncrementalTests
     [Arguments(Contracts + "\npublic class Unrelated { public int Id; }")]
     public async Task ReusesBothProxiesWhenContractsAreUnchanged(string source)
     {
-        var first = GeneratorTestHelper.Run(WithUnrelatedClass, GeneratorTestHelper.CreateDriver());
-        var second = GeneratorTestHelper.Run(source, first.Driver);
+        var first = GeneratorTestHelper.RunIncremental(WithUnrelatedClass);
+        var second = GeneratorTestHelper.RunIncremental(source, first.Driver);
 
         var outputs = ProxyOutputs(second.Result);
         await Assert.That(outputs.Length).IsEqualTo(2);
@@ -38,34 +41,40 @@ internal sealed class ProxyIncrementalTests
     }
 
     [Test]
-    [Arguments("int Read(int key); void Save();")]
-    [Arguments("int Read(string id); void Save();")]
-    [Arguments("long Read(int id); void Save();")]
-    [Arguments("int Read(int id); void Save(); void Reset();")]
-    [Arguments("int Read(int id);")]
-    public async Task RegeneratesOnlyChangedProxy(string methods)
-    {
-        var first = GeneratorTestHelper.Run(Contracts, GeneratorTestHelper.CreateDriver());
-        var source = Contracts.Replace("int Read(int id); void Save();", methods);
-        var second = GeneratorTestHelper.Run(source, first.Driver);
-
-        var outputs = ProxyOutputs(second.Result);
-        await Assert.That(outputs.Length).IsEqualTo(2);
-        await Assert.That(outputs[0]).IsEqualTo(IncrementalStepRunReason.Modified);
-        await Assert.That(outputs[1]).IsEqualTo(IncrementalStepRunReason.Cached);
-    }
-
-    [Test]
+    [Arguments("int Read(int id);", "int Read(int key);")]
+    [Arguments("int Read(int id);", "int Read(string id);")]
+    [Arguments("int Read();", "long Read();")]
+    [Arguments("int Read();", "int Read(); void Reset();")]
+    [Arguments("int Read(); void Save();", "int Read();")]
     [Arguments("int Get(int n = 1);", "int Get(int n = 2);")]
     [Arguments("string Get();", "string? Get();")]
     [Arguments("T Get<T>() where T : class;", "T Get<T>() where T : class, new();")]
-    public async Task SignatureChangesInvalidateCachedProxy(string before, string after)
+    public async Task RegeneratesOnlyChangedProxy(string before, string after)
     {
-        var source = "#nullable enable\n" + Contracts.Replace("int Read(int id); void Save();", before);
-        var first = GeneratorTestHelper.Run(source, GeneratorTestHelper.CreateDriver());
-        var second = GeneratorTestHelper.Run(source.Replace(before, after), first.Driver);
-        await Assert.That(ProxyOutputs(second.Result)[0]).IsEqualTo(IncrementalStepRunReason.Modified);
-        await Assert.That(ProxyOutputs(second.Result)[1]).IsEqualTo(IncrementalStepRunReason.Cached);
+        static string Source(string methods) => "#nullable enable\n" + Contracts.Replace("int Read(int id); void Save();", methods);
+        var first = GeneratorTestHelper.RunIncremental(Source(before));
+        var second = GeneratorTestHelper.RunIncremental(Source(after), first.Driver);
+        var outputs = ProxyOutputs(second.Result);
+        await Assert.That(outputs.Length).IsEqualTo(2);
+        await Assert.That(outputs.Contains(IncrementalStepRunReason.Modified)).IsTrue();
+        await Assert.That(outputs.Contains(IncrementalStepRunReason.Cached)).IsTrue();
+
+        // Identify the changed proxy independently of the order of Roslyn's tracked steps.
+        bool Unchanged(string name) => first.Result.GeneratedSources.Single(s => s.HintName == name).SourceText
+            .ContentEquals(second.Result.GeneratedSources.Single(s => s.HintName == name).SourceText);
+        await Assert.That(Unchanged("IService.g.cs")).IsFalse();
+        await Assert.That(Unchanged("IOther.g.cs")).IsTrue();
+    }
+
+    [Test]
+    public async Task RemovingInterfaceRemovesOnlyItsProxy()
+    {
+        var first = GeneratorTestHelper.RunIncremental(Contracts);
+        var second = GeneratorTestHelper.RunIncremental(Service, first.Driver);
+        await Assert.That(first.Result.GeneratedSources.Any(s => s.HintName == "IOther.g.cs")).IsTrue();
+        await Assert.That(second.Result.GeneratedSources.Any(s => s.HintName == "IOther.g.cs")).IsFalse();
+        await Assert.That(second.Result.GeneratedSources.Any(s => s.HintName == "IService.g.cs")).IsTrue();
+        await Assert.That(second.Result.Diagnostics.Length).IsEqualTo(0);
     }
 
     [Test]
@@ -76,8 +85,8 @@ internal sealed class ProxyIncrementalTests
             [GenerateProxy]
             public interface IBad { System.Threading.Tasks.ValueTask Run(); }
             """;
-        var first = GeneratorTestHelper.Run(source, GeneratorTestHelper.CreateDriver());
-        var second = GeneratorTestHelper.Run("\n" + source, first.Driver);
+        var first = GeneratorTestHelper.RunIncremental(source);
+        var second = GeneratorTestHelper.RunIncremental("\n" + source, first.Driver);
         var originalLine = first.Result.Diagnostics.Single().Location.GetLineSpan().StartLinePosition.Line;
         var updated = second.Result.Diagnostics.Single();
         await Assert.That(updated.Id).IsEqualTo("PIPC001");
@@ -86,7 +95,7 @@ internal sealed class ProxyIncrementalTests
     }
 
     [Test]
-    public async Task CorrectingReturnTypeRemovesDiagnosticAndGeneratesProxy()
+    public async Task ChangingReturnTypeSwitchesBetweenDiagnosticAndProxy()
     {
         const string source = """
             using PlainlyIpc.SourceGenerator;
@@ -95,12 +104,16 @@ internal sealed class ProxyIncrementalTests
             public interface IService { ValueTask Run(); }
             """;
 
-        var first = GeneratorTestHelper.Run(source, GeneratorTestHelper.CreateDriver());
-        await Assert.That(first.Result.Diagnostics.Single().Id).IsEqualTo("PIPC001");
+        var first = GeneratorTestHelper.RunIncremental(source);
+        await GeneratorTestHelper.AssertDiagnostic(first.Result, "PIPC001", "Run");
         await Assert.That(first.Result.GeneratedSources.Any(s => s.HintName == "IService.g.cs")).IsFalse();
 
-        var second = GeneratorTestHelper.Run(source.Replace("ValueTask", "Task"), first.Driver);
+        var second = GeneratorTestHelper.RunIncremental(source.Replace("ValueTask", "Task"), first.Driver);
         await Assert.That(second.Result.Diagnostics.Length).IsEqualTo(0);
         await Assert.That(second.Result.GeneratedSources.Any(s => s.HintName == "IService.g.cs")).IsTrue();
+
+        var third = GeneratorTestHelper.RunIncremental(source, second.Driver);
+        await GeneratorTestHelper.AssertDiagnostic(third.Result, "PIPC001", "Run");
+        await Assert.That(third.Result.GeneratedSources.Any(s => s.HintName == "IService.g.cs")).IsFalse();
     }
 }

@@ -17,6 +17,11 @@ internal static class ProxyParser
         {
             return new(null, [Diagnostic.Create(ProxyDiagnostics.UnsupportedGenericProxyTarget, location, target.Name)]);
         }
+        var accessibility = ProxyValidator.GetProxyAccessibility(target);
+        if (accessibility is null)
+        {
+            return new(null, [Diagnostic.Create(ProxyDiagnostics.UnsupportedProxyLocation, location, target.Name)]);
+        }
         var interfaceType = target;
         if (target.TypeKind == TypeKind.Class)
         {
@@ -49,7 +54,7 @@ internal static class ProxyParser
             target.GetNamespace(),
             interfaceType.GetFullTypeString(),
             GetProxyClassName(target),
-            target.GetAccessibility(),
+            accessibility,
             target.TypeKind == TypeKind.Class,
             new(methods),
             target.GetHintName());

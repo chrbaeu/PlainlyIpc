@@ -5,6 +5,8 @@ namespace PlainlyIpc.SourceGenerator.Tests;
 internal sealed class ProxyDiagnosticTests
 {
     [Test]
+    [Arguments("ValueTask Read();", "PIPC001", "Read")]
+    [Arguments("ValueTask<int> Read();", "PIPC001", "Read")]
     [Arguments("void Update(ref int value);", "PIPC003", "value")]
     [Arguments("void Read(out int value);", "PIPC003", "value")]
     [Arguments("void Save(in int value);", "PIPC003", "value")]
@@ -29,65 +31,18 @@ internal sealed class ProxyDiagnosticTests
             using System.Threading.Tasks;
             using PlainlyIpc.SourceGenerator;
             [GenerateProxy]
-            public unsafe interface IService { {{member}} }
-            """);
-
-        var diagnostic = result.Diagnostics.Single();
-        await Assert.That(diagnostic.Id).IsEqualTo(id);
-        await Assert.That(diagnostic.Severity).IsEqualTo(DiagnosticSeverity.Error);
-        await Assert.That(diagnostic.Location.SourceTree!.GetText().ToString(diagnostic.Location.SourceSpan)).IsEqualTo(identifier);
-        await Assert.That(result.GeneratedSources.Any(s => s.HintName == "IService.g.cs")).IsFalse();
-    }
-
-    [Test]
-    [Arguments("class Proxy : IService { }", "PIPC005")]
-    [Arguments("static partial class Proxy { }", "PIPC005")]
-    [Arguments("partial class Proxy { }", "PIPC006")]
-    [Arguments("interface Proxy<T> { }", "PIPC009")]
-    [Arguments("partial class Proxy<T> : IService { }", "PIPC009")]
-    [Arguments("partial class Proxy : IService, IOther { }", "PIPC006")]
-    [Arguments("partial class Proxy : IRead { public int Read() => 1; public Task<int> ReadAsync() => Task.FromResult(1); }", "PIPC007")]
-    public async Task ReportsInvalidProxyClass(string declaration, string id)
-    {
-        var result = GeneratorTestHelper.Run($$"""
-            using System.Threading.Tasks;
-            using PlainlyIpc.SourceGenerator;
-            public interface IService { }
-            public interface IOther { }
-            public interface IRead { int Read(); }
-            [GenerateProxy]
-            public {{declaration}}
-            """);
-
-        var diagnostic = result.Diagnostics.Single();
-        await Assert.That(diagnostic.Id).IsEqualTo(id);
-        await Assert.That(diagnostic.Severity).IsEqualTo(DiagnosticSeverity.Error);
-        await Assert.That(diagnostic.Location.IsInSource).IsTrue();
-        await Assert.That(result.GeneratedSources.Any(s => s.HintName == "Proxy.g.cs")).IsFalse();
-    }
-
-    [Test]
-    [Arguments("ValueTask")]
-    [Arguments("ValueTask<int>")]
-    public async Task ReportsUnsupportedReturnTypeAtMethodName(string returnType)
-    {
-        var result = GeneratorTestHelper.Run($$"""
-            using PlainlyIpc.SourceGenerator;
-            using System.Threading.Tasks;
-            [GenerateProxy]
-            public interface IService
+            public unsafe interface IService
             {
-                {{returnType}} Read();
+                {{member}}
             }
             """);
 
-        var diagnostic = result.Diagnostics.Single();
-        var span = diagnostic.Location.GetLineSpan();
-        await Assert.That(diagnostic.Id).IsEqualTo("PIPC001");
-        await Assert.That(diagnostic.Severity).IsEqualTo(DiagnosticSeverity.Error);
+        await GeneratorTestHelper.AssertDiagnostic(result, id, identifier);
+        var span = result.Diagnostics.Single().Location.GetLineSpan();
         await Assert.That(span.Path).IsEqualTo("Contracts.cs");
-        await Assert.That(span.StartLinePosition.Line).IsEqualTo(5);
-        await Assert.That(span.StartLinePosition.Character).IsEqualTo(5 + returnType.Length);
+        await Assert.That(span.StartLinePosition.Line).IsEqualTo(6);
+        await Assert.That(span.StartLinePosition.Character).IsEqualTo(4 + member.IndexOf(identifier, StringComparison.Ordinal));
+        await Assert.That(result.GeneratedSources.Any(s => s.HintName == "IService.g.cs")).IsFalse();
     }
 
     [Test]

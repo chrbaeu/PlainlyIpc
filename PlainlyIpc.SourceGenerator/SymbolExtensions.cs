@@ -67,14 +67,6 @@ internal static class SymbolExtensions
 
     public static string GetFullTypeString(this ITypeSymbol symbol) => symbol.ToDisplayString(fullyQualifiedFormat);
 
-    public static string GetAccessibility(this ISymbol symbol) => symbol.DeclaredAccessibility switch
-    {
-        Accessibility.Public => "public",
-        Accessibility.Internal => "internal",
-        Accessibility.ProtectedAndInternal or Accessibility.Protected or Accessibility.ProtectedOrInternal => "protected",
-        _ => "private"
-    };
-
     public static string EscapeIdentifier(string name) =>
         SyntaxFacts.GetKeywordKind(name) != SyntaxKind.None || SyntaxFacts.GetContextualKeywordKind(name) != SyntaxKind.None
             ? "@" + name

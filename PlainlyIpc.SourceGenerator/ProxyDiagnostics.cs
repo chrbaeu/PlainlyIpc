@@ -50,4 +50,24 @@ internal static class ProxyDiagnostics
         "PIPC009", "Unsupported generic proxy target",
         "Proxy target '{0}' cannot be generic. Use a non-generic partial class implementing a closed interface instead.",
         Category, DiagnosticSeverity.Error, isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor ProxyFieldCollision = new(
+        "PIPC010", "Proxy field collision",
+        "Member '{0}' conflicts with the generated proxy field 'ipcHandler'",
+        Category, DiagnosticSeverity.Error, isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor ProxyConstructorCollision = new(
+        "PIPC011", "Proxy constructor collision",
+        "Proxy '{0}' already declares a constructor with a single IIpcHandler parameter",
+        Category, DiagnosticSeverity.Error, isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor ProxyMethodCollision = new(
+        "PIPC012", "Proxy method collision",
+        "Member '{0}' conflicts with a generated proxy method of the same name",
+        Category, DiagnosticSeverity.Error, isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor UnsupportedProxyLocation = new(
+        "PIPC013", "Unsupported proxy declaration",
+        "Cannot generate a top-level proxy for '{0}'. Use a top-level partial class or an accessible interface outside generic types.",
+        Category, DiagnosticSeverity.Error, isEnabledByDefault: true);
 }
