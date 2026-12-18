@@ -53,6 +53,13 @@ public class RpcTestServiceProxyTcpTest
     }
 
     [Test]
+    public async Task ConstrainedMethodUsesOptionalDefaultAndReturnsNull()
+    {
+        await Assert.That(await proxy.Echo("hello")).IsEqualTo("hello");
+        await Assert.That(await proxy.Echo("hello", discard: true)).IsNull();
+    }
+
+    [Test]
     public async Task ProxyEscapesKeywordIdentifiers()
     {
         var result = await proxy.@return(@event: 9, @await: 4);

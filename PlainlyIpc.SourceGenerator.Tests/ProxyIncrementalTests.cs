@@ -56,6 +56,19 @@ internal sealed class ProxyIncrementalTests
     }
 
     [Test]
+    [Arguments("int Get(int n = 1);", "int Get(int n = 2);")]
+    [Arguments("string Get();", "string? Get();")]
+    [Arguments("T Get<T>() where T : class;", "T Get<T>() where T : class, new();")]
+    public async Task SignatureChangesInvalidateCachedProxy(string before, string after)
+    {
+        var source = "#nullable enable\n" + Contracts.Replace("int Read(int id); void Save();", before);
+        var first = GeneratorTestHelper.Run(source, GeneratorTestHelper.CreateDriver());
+        var second = GeneratorTestHelper.Run(source.Replace(before, after), first.Driver);
+        await Assert.That(ProxyOutputs(second.Result)[0]).IsEqualTo(IncrementalStepRunReason.Modified);
+        await Assert.That(ProxyOutputs(second.Result)[1]).IsEqualTo(IncrementalStepRunReason.Cached);
+    }
+
+    [Test]
     public async Task MovingInvalidMethodUpdatesDiagnosticAndReusesValidProxies()
     {
         const string source = Contracts + """

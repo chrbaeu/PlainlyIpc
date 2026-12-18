@@ -10,29 +10,30 @@ internal sealed class RemoteProxyClassBuilder
     private readonly List<string> usings = [];
     private readonly List<string> methods = [];
 
-    public RemoteProxyClassBuilder(string fullNamespace, string interfaceNamespace, string interfaceType, string className, bool isPartial, string accessibility)
+    public RemoteProxyClassBuilder(string fullNamespace, string? interfaceNamespace, string interfaceType, string className, bool isPartial, string accessibility)
     {
         this.fullNamespace = fullNamespace;
         this.className = className;
         this.interfaceType = interfaceType;
         this.isPartial = isPartial;
         this.accessibility = accessibility;
-        usings.Add("System");
-        usings.Add("System.Threading.Tasks");
-        usings.Add("PlainlyIpc.Interfaces");
+        // Only the reflection-based creator uses abbreviated type names.
+        if (interfaceNamespace is null) { return; }
+        usings.Add("global::System");
+        usings.Add("global::System.Threading.Tasks");
         if (!string.IsNullOrWhiteSpace(interfaceNamespace))
         {
             usings.Add(interfaceNamespace);
         }
     }
 
-    public static bool IsValueTask(string returnType) =>
+    private static bool IsValueTask(string returnType) =>
         returnType == "System.Threading.Tasks.ValueTask" ||
         returnType.StartsWith("System.Threading.Tasks.ValueTask<", StringComparison.Ordinal);
 
     private const string FullTaskName = "System.Threading.Tasks.Task";
 
-    public static bool IsTask(string returnType) =>
+    private static bool IsTask(string returnType) =>
         returnType == FullTaskName || returnType.StartsWith(FullTaskName + "<", StringComparison.Ordinal);
 
     public void AddRemoteCall(string methodName, string returnType, IReadOnlyList<string> generics, IReadOnlyList<(string Type, string Name, bool IsParams)> parameters)
@@ -49,43 +50,41 @@ internal sealed class RemoteProxyClassBuilder
             int start = FullTaskName.Length + 1;
             unpackedReturnType = returnType == FullTaskName ? "void" : returnType.Substring(start, returnType.Length - start - 1);
         }
-        else
-        {
-            returnType = returnType == "void" ? FullTaskName : $"{FullTaskName}<{returnType}>";
-        }
-        returnType = TrimNamespace(returnType);
-        unpackedReturnType = TrimNamespace(unpackedReturnType);
-        bool hasReturnValue = unpackedReturnType != "void";
-        string paramDefs = string.Join(", ", parameters.Select(x => $"{(x.IsParams ? "params " : "")}{TrimNamespace(x.Type)} {x.Name}"));
+        var declarations = parameters.Select(x => ($"{(x.IsParams ? "params " : "")}{TrimNamespace(x.Type)} {x.Name}", x.Name)).ToArray();
+        AddRemoteCall(methodName, TrimNamespace(unpackedReturnType), isAsync ? TrimNamespace(returnType) : null,
+            generics, declarations, "", false);
+    }
+
+    public void AddRemoteCall(string methodName, string resultType, string? asyncReturnType, IReadOnlyList<string> generics,
+        IReadOnlyList<(string Declaration, string Name)> parameters, string constraints, bool nullableEnabled)
+    {
+        bool hasReturnValue = resultType != "void";
+        string returnType = asyncReturnType ?? (hasReturnValue ? $"global::{FullTaskName}<{resultType}>" : $"global::{FullTaskName}");
+        string paramDefs = string.Join(", ", parameters.Select(x => x.Declaration));
         string paramVals = string.Join(", ", parameters.Select(x => x.Name));
-        string genericsStatement = generics.Count > 0 ? $"<{string.Join(", ", generics.Select(TrimNamespace))}>" : "";
-        if (isAsync)
+        string genericsStatement = generics.Count > 0 ? $"<{string.Join(", ", generics)}>" : "";
+        var asyncName = asyncReturnType is null ? methodName + "Async" : methodName;
+        var service = "plainlyRpcService";
+        while (parameters.Any(p => p.Name == service) || generics.Contains(service)) { service += "_"; }
+        if (nullableEnabled) { methods.Add("#nullable enable annotations"); }
+        if (asyncReturnType is null)
         {
             methods.Add($$"""
-                    public async {{returnType}} {{methodName}}{{genericsStatement}}({{paramDefs}})
+                    [global::System.ObsoleteAttribute("Remote calls are asynchronous. Use the asynchronous version instead.")]
+                    public {{resultType}} {{methodName}}{{genericsStatement}}({{paramDefs}}){{constraints}}
                     {
-                        {{(hasReturnValue ? "return " : "")}}await ipcHandler.ExecuteRemote<{{interfaceType}}{{(hasReturnValue ? $", {unpackedReturnType}" : "")}}>(
-                            plainlyRpcService => plainlyRpcService.{{methodName}}{{genericsStatement}}({{paramVals}})).ConfigureAwait(false);
+                        {{(hasReturnValue ? "return " : "")}}global::System.Threading.Tasks.Task.Run(() => this.{{asyncName}}{{genericsStatement}}({{paramVals}})).GetAwaiter().GetResult();
                     }
             """);
         }
-        else
-        {
-            methods.Add($$"""
-                    [Obsolete("Remote calls are asynchronous. Use the asynchronous version instead.")]
-                    public {{unpackedReturnType}} {{methodName}}{{genericsStatement}}({{paramDefs}})
-                    {
-                        {{(hasReturnValue ? "return " : "")}}Task.Run(() => {{methodName}}Async{{genericsStatement}}({{paramVals}})).GetAwaiter().GetResult();
-                    }
-            """);
-            methods.Add($$"""
-                    public async {{returnType}} {{methodName}}Async{{genericsStatement}}({{paramDefs}})
-                    {
-                        {{(hasReturnValue ? "return " : "")}}await ipcHandler.ExecuteRemote<{{interfaceType}}{{(hasReturnValue ? $", {unpackedReturnType}" : "")}}>(
-                            plainlyRpcService => plainlyRpcService.{{methodName}}{{genericsStatement}}({{paramVals}})).ConfigureAwait(false);
-                    }
-            """);
-        }
+        methods.Add($$"""
+                public async {{returnType}} {{asyncName}}{{genericsStatement}}({{paramDefs}}){{constraints}}
+                {
+                    {{(hasReturnValue ? "return " : "")}}await this.ipcHandler.ExecuteRemote<{{interfaceType}}{{(hasReturnValue ? $", {resultType}" : "")}}>(
+                        {{service}} => {{service}}.{{methodName}}{{genericsStatement}}({{paramVals}})).ConfigureAwait(false);
+                }
+        """);
+        if (nullableEnabled) { methods.Add("#nullable restore annotations"); }
     }
 
     public override string ToString()
@@ -99,9 +98,9 @@ internal sealed class RemoteProxyClassBuilder
                 {{accessibility}} {{(isPartial ? "partial" : "sealed")}} class {{className}}{{(interfaceType is null ? "" : $" : {interfaceType}")}}
                 {
 
-                    private readonly IIpcHandler ipcHandler;
+                    private readonly global::PlainlyIpc.Interfaces.IIpcHandler ipcHandler;
                 
-                    public {{className}}(IIpcHandler ipcHandler)
+                    public {{className}}(global::PlainlyIpc.Interfaces.IIpcHandler ipcHandler)
                     {
                         this.ipcHandler = ipcHandler;
                     }

@@ -13,6 +13,10 @@ internal static class ProxyParser
         if (context.TargetSymbol is not INamedTypeSymbol target) { return null; }
         if (context.TargetNode is not TypeDeclarationSyntax declaration) { return null; }
         var location = declaration.Identifier.GetLocation();
+        if (target.Arity > 0)
+        {
+            return new(null, [Diagnostic.Create(ProxyDiagnostics.UnsupportedGenericProxyTarget, location, target.Name)]);
+        }
         var interfaceType = target;
         if (target.TypeKind == TypeKind.Class)
         {
@@ -30,20 +34,20 @@ internal static class ProxyParser
 
         var interfaceName = interfaceType.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
         List<Diagnostic> diagnostics = [];
-        var symbols = ProxyValidator.ValidateMembers(target, interfaceType, interfaceName, location, diagnostics, token);
+        var symbols = ProxyValidator.ValidateMembers(target, interfaceType, interfaceName, location, diagnostics,
+            context.SemanticModel.Compilation, token);
         if (diagnostics.Count > 0) { return new(null, diagnostics); }
 
         List<ProxyMethodDefinition> methods = [];
-        foreach (var symbol in symbols)
+        foreach (var (symbol, isAsync, resultType) in symbols)
         {
             token.ThrowIfCancellationRequested();
-            methods.Add(ParseMethod(symbol));
+            methods.Add(ParseMethod(symbol, isAsync, resultType, context.SemanticModel));
         }
 
         var proxy = new ProxyClassDefinition(
             target.GetNamespace(),
-            interfaceType.GetNamespace(),
-            interfaceName,
+            interfaceType.GetFullTypeString(),
             GetProxyClassName(target),
             target.GetAccessibility(),
             target.TypeKind == TypeKind.Class,
@@ -59,12 +63,27 @@ internal static class ProxyParser
         return name.StartsWith("I", StringComparison.Ordinal) ? name[1..] : name;
     }
 
-    private static ProxyMethodDefinition ParseMethod(IMethodSymbol method)
+    private static ProxyMethodDefinition ParseMethod(IMethodSymbol method, bool isAsync, ITypeSymbol? resultType, SemanticModel model)
     {
-        var returnType = method.ReturnType.GetFullTypeString();
-        var generics = method.TypeArguments.Select(type => type.GetFullTypeString());
+        var generics = method.TypeParameters.Select(type => SymbolExtensions.EscapeIdentifier(type.Name));
+        var constraints = string.Concat(method.TypeParameters.Select(type => type.GetConstraints()));
         var parameters = method.Parameters.Select(p =>
-            (Type: p.Type.GetFullTypeString(), Name: SymbolExtensions.EscapeIdentifier(p.Name), p.IsParams));
-        return new(SymbolExtensions.EscapeIdentifier(method.Name), returnType, new(generics), new(parameters));
+            (Declaration: p.GetDeclaration(), Name: SymbolExtensions.EscapeIdentifier(p.Name)));
+        var nullable = HasNullableAnnotations(method, model);
+        return new(SymbolExtensions.EscapeIdentifier(method.Name), resultType?.GetFullTypeString() ?? "void",
+            isAsync ? method.ReturnType.GetFullTypeString() : null, nullable, new(generics), constraints, new(parameters));
+    }
+
+    private static bool HasNullableAnnotations(IMethodSymbol method, SemanticModel model)
+    {
+        var location = method.Locations.FirstOrDefault(l => l.IsInSource);
+        if (location?.SourceTree is { } tree)
+        {
+            if (tree != model.SyntaxTree) { model = model.Compilation.GetSemanticModel(tree); }
+            return model.GetNullableContext(location.SourceSpan.Start).AnnotationsEnabled();
+        }
+        return method.ReturnNullableAnnotation != NullableAnnotation.None ||
+            method.Parameters.Any(p => p.NullableAnnotation != NullableAnnotation.None) ||
+            method.TypeParameters.Any(p => p.ReferenceTypeConstraintNullableAnnotation != NullableAnnotation.None);
     }
 }

@@ -4,13 +4,15 @@ namespace PlainlyIpc.SourceGenerator;
 
 internal sealed record ProxyMethodDefinition(
     string Name,
-    string ReturnType,
+    string ResultType,
+    string? AsyncReturnType,
+    bool NullableEnabled,
     EquatableArray<string> Generics,
-    EquatableArray<(string Type, string Name, bool IsParams)> Parameters);
+    string Constraints,
+    EquatableArray<(string Declaration, string Name)> Parameters);
 
 internal sealed record ProxyClassDefinition(
     string FullNamespace,
-    string InterfaceNamespace,
     string InterfaceTypeName,
     string ClassName,
     string Accessibility,

@@ -45,4 +45,9 @@ internal static class ProxyDiagnostics
         "PIPC008", "Unsupported RPC return type",
         "Method '{0}' cannot return by reference or return a pointer or ref-like type over RPC",
         Category, DiagnosticSeverity.Error, isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor UnsupportedGenericProxyTarget = new(
+        "PIPC009", "Unsupported generic proxy target",
+        "Proxy target '{0}' cannot be generic. Use a non-generic partial class implementing a closed interface instead.",
+        Category, DiagnosticSeverity.Error, isEnabledByDefault: true);
 }

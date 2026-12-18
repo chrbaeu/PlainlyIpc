@@ -43,6 +43,8 @@ internal sealed class ProxyDiagnosticTests
     [Arguments("class Proxy : IService { }", "PIPC005")]
     [Arguments("static partial class Proxy { }", "PIPC005")]
     [Arguments("partial class Proxy { }", "PIPC006")]
+    [Arguments("interface Proxy<T> { }", "PIPC009")]
+    [Arguments("partial class Proxy<T> : IService { }", "PIPC009")]
     [Arguments("partial class Proxy : IService, IOther { }", "PIPC006")]
     [Arguments("partial class Proxy : IRead { public int Read() => 1; public Task<int> ReadAsync() => Task.FromResult(1); }", "PIPC007")]
     public async Task ReportsInvalidProxyClass(string declaration, string id)

@@ -5,8 +5,9 @@ namespace PlainlyIpc.SourceGenerator;
 
 internal static class ProxyValidator
 {
-    public static List<IMethodSymbol> ValidateMembers(INamedTypeSymbol target, INamedTypeSymbol interfaceType,
-        string interfaceName, Location fallback, List<Diagnostic> diagnostics, CancellationToken token)
+    public static List<(IMethodSymbol Method, bool IsAsync, ITypeSymbol? ResultType)> ValidateMembers(
+        INamedTypeSymbol target, INamedTypeSymbol interfaceType, string interfaceName, Location fallback,
+        List<Diagnostic> diagnostics, Compilation compilation, CancellationToken token)
     {
         List<IMethodSymbol> methods = [];
         foreach (var member in interfaceType.AllInterfaces.Prepend(interfaceType).SelectMany(type => type.GetMembers()))
@@ -24,6 +25,11 @@ internal static class ProxyValidator
         }
 
         var byName = methods.ToLookup(m => m.Name);
+        var task = compilation.GetTypeByMetadataName("System.Threading.Tasks.Task");
+        var genericTask = compilation.GetTypeByMetadataName("System.Threading.Tasks.Task`1");
+        var valueTask = compilation.GetTypeByMetadataName("System.Threading.Tasks.ValueTask");
+        var genericValueTask = compilation.GetTypeByMetadataName("System.Threading.Tasks.ValueTask`1");
+        List<(IMethodSymbol, bool, ITypeSymbol?)> validated = [];
         // Match RemoteCallExecutor: the wire format does not include declared parameter types.
         foreach (var group in methods.GroupBy(m => (m.Name, m.Arity, m.Parameters.Length)))
         {
@@ -38,8 +44,9 @@ internal static class ProxyValidator
             }
 
             var symbol = group.Single();
-            var returnType = symbol.ReturnType.GetFullTypeString();
-            if (RemoteProxyClassBuilder.IsValueTask(returnType))
+            var definition = symbol.ReturnType.OriginalDefinition;
+            bool Matches(INamedTypeSymbol? type) => SymbolEqualityComparer.Default.Equals(definition, type);
+            if (Matches(valueTask) || Matches(genericValueTask))
             {
                 Report(ProxyDiagnostics.UnsupportedValueTask, symbol, interfaceName, symbol.Name);
             }
@@ -54,12 +61,16 @@ internal static class ProxyValidator
                     Report(ProxyDiagnostics.UnsupportedParameter, parameter, parameter.Name);
                 }
             }
-            if (!RemoteProxyClassBuilder.IsTask(returnType) && HasAsyncCollision(symbol, byName[symbol.Name + "Async"], target))
+            var isTask = Matches(task);
+            var isGenericTask = Matches(genericTask);
+            if (!isTask && !isGenericTask && HasAsyncCollision(symbol, byName[symbol.Name + "Async"], target))
             {
                 Report(ProxyDiagnostics.AsyncMethodCollision, symbol, symbol.Name);
             }
+            validated.Add((symbol, isTask || isGenericTask, isTask ? null :
+                isGenericTask ? ((INamedTypeSymbol)symbol.ReturnType).TypeArguments[0] : symbol.ReturnType));
         }
-        return methods;
+        return validated;
 
         void Report(DiagnosticDescriptor descriptor, ISymbol member, params object[] arguments)
         {
@@ -69,7 +80,8 @@ internal static class ProxyValidator
     }
 
     private static bool IsUnsupportedType(ITypeSymbol type) =>
-        type.IsRefLikeType || type.TypeKind is TypeKind.Pointer or TypeKind.FunctionPointer ||
+        type.IsRefLikeType || type is ITypeParameterSymbol { AllowsRefLikeType: true } ||
+        type.TypeKind is TypeKind.Pointer or TypeKind.FunctionPointer ||
         type is IArrayTypeSymbol array && IsUnsupportedType(array.ElementType);
 
     private static bool HasAsyncCollision(IMethodSymbol method, IEnumerable<IMethodSymbol> candidates, INamedTypeSymbol target)
