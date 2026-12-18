@@ -6,11 +6,15 @@ namespace PlainlyIpc.Internal;
 internal static class TypeExtensions
 {
     private static readonly Regex typeStringRegex = new(
-        @"\A(?<assemblyName>\S+) (?<typeName>[^\s\[\]]+(?:\[\])*)(?:\[(?<genericArguments>\[.+\])\])?\z",
+        @"\A(?<assemblyName>\S+) (?<typeName>[^\s\[\]]+)(?:\[(?<genericArguments>\[.+\])\])?(?<array>\[\])*\z",
         RegexOptions.Compiled);
 
     public static string GetTypeString(this Type type)
     {
+        if (type.IsArray && type.GetArrayRank() == 1)
+        {
+            return type.GetElementType()!.GetTypeString() + "[]";
+        }
         if (type.IsGenericType)
         {
             var typeDefinition = type.GetGenericTypeDefinition();
@@ -43,12 +47,17 @@ internal static class TypeExtensions
             }
             type = assembly?.GetType(typeName);
         }
-        if (type is not null && genericArguments.Success)
+        if (type is null) { throw new ArgumentException("Invalid type info!", nameof(typeInfo)); }
+        if (genericArguments.Success)
         {
             var arguments = SplitGenericTypeArguments(genericArguments.Value);
             type = type.MakeGenericType(arguments.Select(GetTypeFromTypeString).ToArray());
         }
-        return type ?? throw new ArgumentException("Invalid type info!", nameof(typeInfo));
+        foreach (Capture _ in match.Groups["array"].Captures)
+        {
+            type = type.MakeArrayType();
+        }
+        return type;
     }
 
     private static List<Assembly> GetAssemblies()
