@@ -22,7 +22,8 @@ public sealed class ProxyClassCreator : IIncrementalGenerator
         var diagnostics = results.SelectMany(static (result, _) => result.Diagnostics);
         var proxies = results
             .Where(static result => result.Proxy is not null)
-            .Select(static (result, _) => result.Proxy!);
+            .Select(static (result, _) => result.Proxy!)
+            .WithTrackingName("ProxyModel");
 
         context.RegisterSourceOutput(diagnostics, static (ctx, diagnostic) => ctx.ReportDiagnostic(diagnostic));
         context.RegisterSourceOutput(proxies, Generate);

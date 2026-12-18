@@ -47,7 +47,7 @@ internal static class ProxyParser
             GetProxyClassName(target),
             target.GetAccessibility(),
             target.TypeKind == TypeKind.Class,
-            methods,
+            new(methods),
             target.GetHintName());
         return new(proxy, diagnostics);
     }
@@ -62,9 +62,9 @@ internal static class ProxyParser
     private static ProxyMethodDefinition ParseMethod(IMethodSymbol method)
     {
         var returnType = method.ReturnType.GetFullTypeString();
-        var generics = method.TypeArguments.Select(type => type.GetFullTypeString()).ToArray();
+        var generics = method.TypeArguments.Select(type => type.GetFullTypeString());
         var parameters = method.Parameters.Select(p =>
-            (Type: p.Type.GetFullTypeString(), Name: SymbolExtensions.EscapeIdentifier(p.Name), p.IsParams)).ToArray();
-        return new(SymbolExtensions.EscapeIdentifier(method.Name), returnType, generics, parameters);
+            (Type: p.Type.GetFullTypeString(), Name: SymbolExtensions.EscapeIdentifier(p.Name), p.IsParams));
+        return new(SymbolExtensions.EscapeIdentifier(method.Name), returnType, new(generics), new(parameters));
     }
 }

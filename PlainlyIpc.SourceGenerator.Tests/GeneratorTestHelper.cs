@@ -18,7 +18,9 @@ internal static class GeneratorTestHelper
         options: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true));
 
     public static GeneratorDriver CreateDriver() =>
-        CSharpGeneratorDriver.Create(new ProxyClassCreator().AsSourceGenerator());
+        CSharpGeneratorDriver.Create(
+            generators: [new ProxyClassCreator().AsSourceGenerator()],
+            driverOptions: new GeneratorDriverOptions(IncrementalGeneratorOutputKind.None, trackIncrementalGeneratorSteps: true));
 
     public static GeneratorRunResult Run(string source) => Run(source, CreateDriver()).Result;
 
