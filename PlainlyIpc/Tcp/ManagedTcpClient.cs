@@ -152,7 +152,7 @@ internal sealed class ManagedTcpClient : IDataHandler
         GC.SuppressFinalize(this);
     }
 
-    internal async Task StartReceiveLoopAsync()
+    internal async Task StartReceiveLoopAsync(IDataSender? replySender = null)
     {
         if (isDisposed) { return; }
         if (networkStream is null) { throw new InvalidOperationException($"{nameof(StartReceiveLoopAsync)} requires an open connection."); }
@@ -164,7 +164,8 @@ internal sealed class ManagedTcpClient : IDataHandler
                 e => DataReceived?.Invoke(this, e),
                 e => ErrorOccurred.InvokeSafely(this, e),
                 () => IsConnected = false,
-                cancellationTokenSource.Token).ConfigureAwait(false);
+                cancellationTokenSource.Token,
+                replySender).ConfigureAwait(false);
         }
         catch (ObjectDisposedException) when (isDisposed)
         {

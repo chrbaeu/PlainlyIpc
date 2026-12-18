@@ -83,7 +83,7 @@ public sealed class IpcReceiver : IIpcReceiver, IDisposable
             ErrorOccurred.InvokeSafely(this, new ErrorOccurredEventArgs(ErrorEventCode.DataProcessingError, "Processing of received data failed.", e));
             return;
         }
-        MessageReceived?.Invoke(this, new IpcMessageReceivedEventArgs(msgType, data, type));
+        MessageReceived?.Invoke(this, new IpcMessageReceivedEventArgs(msgType, data, type, args.ReplySender));
     }
 
     private void DataReceiver_ErrorOccurred(object? sender, ErrorOccurredEventArgs e)

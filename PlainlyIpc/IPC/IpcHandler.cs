@@ -13,8 +13,8 @@ public sealed class IpcHandler : IIpcHandler
 {
     private readonly ConcurrentDictionary<Guid, TaskCompletionSource<RemoteResult>> tcsDict = [];
     private readonly ConcurrentDictionary<Type, object> serviceDict = [];
-    private readonly IpcSender ipcSender;
-    private readonly IpcReceiver ipcReceiver;
+    private readonly IIpcMessageSender ipcSender;
+    private readonly IIpcReceiver ipcReceiver;
     private readonly IObjectConverter objectConverter;
     private bool isDisposed;
 
@@ -167,7 +167,7 @@ public sealed class IpcHandler : IIpcHandler
         try
         {
             Debug.WriteLine("#>ExecuteRemote>SendCall");
-            await ipcSender.SendRemoteMessageAsync(remoteCall.AsBytes()).ConfigureAwait(false);
+            await ipcSender.SendMessageAsync(IpcMessageType.RemoteMessage, remoteCall.AsBytes()).ConfigureAwait(false);
             Debug.WriteLine("#>ExecuteRemote>Call sent");
             Debug.WriteLine("#>ExecuteRemote>Wait for result");
             await resultTcs.Task.WaitAsync(RemoteTimeout).ConfigureAwait(false);
@@ -232,7 +232,7 @@ public sealed class IpcHandler : IIpcHandler
                 {
                     RemoteMessage result = await RemoteCallExecutor.Execute(remoteCall, serviceInstance, objectConverter).ConfigureAwait(false);
                     if (isDisposed) { return; }
-                    await ipcSender.SendRemoteMessageAsync(result.AsBytes()).ConfigureAwait(false);
+                    await ipcSender.SendMessageAsync(IpcMessageType.RemoteMessage, result.AsBytes(), e.ReplySender).ConfigureAwait(false);
                 }
                 break;
             case RemoteResult remoteResult:

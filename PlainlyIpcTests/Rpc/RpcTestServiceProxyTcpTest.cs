@@ -1,4 +1,5 @@
-﻿using PlainlyIpcTests.Rpc.Services;
+﻿using PlainlyIpc.Tcp;
+using PlainlyIpcTests.Rpc.Services;
 using System.Net;
 
 namespace PlainlyIpcTests.Rpc;
@@ -28,6 +29,27 @@ public class RpcTestServiceProxyTcpTest
         client?.Dispose();
         server?.Dispose();
         return Task.CompletedTask;
+    }
+
+    [Test]
+    public async Task RpcResultsAndErrorsOnlyReachTheCaller()
+    {
+        using ManagedTcpClient observer = new(ipEndPoint);
+        TaskCompletionSource ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<byte[]> firstFrame = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        server.MessageReceived += (_, _) => ready.TrySetResult();
+        observer.DataReceived += (_, e) => firstFrame.TrySetResult(e.Data);
+        await observer.ConnectAsync();
+        await observer.SendAsync([(byte)IpcMessageType.RawData, 1]);
+        await ready.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        await Assert.That(await proxy.AddAsync(4, 5)).IsEqualTo(9);
+        await Assert.That(async () => { _ = await proxy.ThrowErrorAsync("test"); }).Throws<RemoteException>();
+
+        // TCP preserves ordering: the broadcast must be the observer's first frame.
+        await server.SendAsync(new byte[] { 42 });
+        var frame = await firstFrame.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await Assert.That(frame.SequenceEqual(new byte[] { (byte)IpcMessageType.RawData, 42 })).IsTrue();
     }
 
     [Test]

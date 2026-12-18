@@ -12,13 +12,28 @@ internal sealed class IpcHandlerErrorTests
         using IpcSender sender = new(transport, new JsonObjectConverter());
         var active = sender.SendStringAsync("first");
         var waiting = sender.SendAsync(new byte[] { 1 });
-        var queued = sender.SendRemoteMessageAsync([2]);
+        var queued = sender.SendMessageAsync(IpcMessageType.RemoteMessage, new byte[] { 2 });
         sender.Dispose();
 
         await Assert.That(() => waiting.WaitAsync(TimeSpan.FromSeconds(5))).Throws<ObjectDisposedException>();
         await Assert.That(() => queued.WaitAsync(TimeSpan.FromSeconds(5))).Throws<ObjectDisposedException>();
         transport.SendCompletion.SetException(new IOException("Connection lost."));
         await Assert.That(() => active).Throws<IpcException>();
+    }
+
+    [Test]
+    public async Task FailedTargetDoesNotFallBackToDefaultSender()
+    {
+        using TestTransport transport = new();
+        using TestTransport target = new();
+        using IIpcMessageSender sender = new IpcSender(transport, new JsonObjectConverter());
+        transport.SendCompletion.SetResult();
+        target.Disconnect();
+        target.SendCompletion.SetException(new IOException("Connection lost."));
+
+        await Assert.That(() => sender.SendMessageAsync(IpcMessageType.RemoteMessage, new byte[] { 1 }, target))
+            .Throws<IpcException>();
+        await Assert.That(transport.SendCount).IsEqualTo(0);
     }
 
     [Test]
@@ -89,6 +104,30 @@ internal sealed class IpcHandlerErrorTests
     }
 
     [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task RpcReplyUsesExplicitTargetOrConfiguredSender(bool hasReplySender)
+    {
+        using TestTransport sender = new();
+        using TestTransport receiver = new();
+        using TestTransport target = new();
+        using IpcHandler handler = new(sender, receiver, new JsonObjectConverter());
+        handler.RegisterService<IRpcTestService>(new RpcTestService());
+        var call = new RemoteCall(Guid.NewGuid(), typeof(IRpcTestService), nameof(IRpcTestService.GetTask), [], []);
+        byte[] data = [(byte)IpcMessageType.RemoteMessage, .. call.AsBytes()];
+        sender.SendCompletion.SetResult();
+        target.SendCompletion.SetResult();
+
+        if (hasReplySender) { receiver.Receive(data, target); }
+        else { receiver.Receive(data); }
+
+        await (hasReplySender ? target : sender).SendStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await Assert.That(sender.SendCount).IsEqualTo(hasReplySender ? 0 : 1);
+        await Assert.That(target.SendCount).IsEqualTo(hasReplySender ? 1 : 0);
+        await Assert.That(receiver.SendCount).IsEqualTo(0);
+    }
+
+    [Test]
     public async Task FailedAsyncResponseIsReported()
     {
         using TestTransport transport = new();
@@ -149,10 +188,18 @@ internal sealed class IpcHandlerErrorTests
         public event EventHandler<DataReceivedEventArgs>? DataReceived;
         public event EventHandler<ErrorOccurredEventArgs>? ErrorOccurred;
         public bool IsConnected { get; private set; } = true;
+        public TaskCompletionSource SendStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource SendCompletion { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public void Receive(byte[] data) => DataReceived?.Invoke(this, new(data));
-        public Task SendAsync(byte[] data) => SendCompletion.Task;
+        public void Receive(byte[] data, IDataSender replySender) => DataReceived?.Invoke(this, new(data, replySender));
+        public int SendCount { get; private set; }
+        public Task SendAsync(byte[] data)
+        {
+            SendCount++;
+            SendStarted.TrySetResult();
+            return SendCompletion.Task;
+        }
 
         public void Disconnect()
         {

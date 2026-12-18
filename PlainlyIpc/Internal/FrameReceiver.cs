@@ -7,7 +7,8 @@ namespace PlainlyIpc.Internal;
 internal static class FrameReceiver
 {
     public static async Task ReceiveAsync(Stream stream, Action<DataReceivedEventArgs> onData,
-        Action<ErrorOccurredEventArgs> onError, Action onDisconnected, CancellationToken cancellationToken)
+        Action<ErrorOccurredEventArgs> onError, Action onDisconnected, CancellationToken cancellationToken,
+        IDataSender? replySender = null)
     {
         var channel = Channel.CreateBounded<byte[]>(new BoundedChannelOptions(100)
         {
@@ -16,7 +17,7 @@ internal static class FrameReceiver
             AllowSynchronousContinuations = false,
             FullMode = BoundedChannelFullMode.Wait
         });
-        var processing = ProcessFramesAsync(channel.Reader, onData, onError, cancellationToken);
+        var processing = ProcessFramesAsync(channel.Reader, onData, onError, replySender, cancellationToken);
         ErrorOccurredEventArgs? error = null;
         try
         {
@@ -50,7 +51,7 @@ internal static class FrameReceiver
     }
 
     private static async Task ProcessFramesAsync(ChannelReader<byte[]> reader, Action<DataReceivedEventArgs> onData,
-        Action<ErrorOccurredEventArgs> onError, CancellationToken cancellationToken)
+        Action<ErrorOccurredEventArgs> onError, IDataSender? replySender, CancellationToken cancellationToken)
     {
         while (await reader.WaitToReadAsync(CancellationToken.None).ConfigureAwait(false))
         {
@@ -59,7 +60,7 @@ internal static class FrameReceiver
                 if (cancellationToken.IsCancellationRequested) { return; }
                 try
                 {
-                    onData(new(data));
+                    onData(new(data, replySender));
                 }
                 catch (Exception e)
                 {
