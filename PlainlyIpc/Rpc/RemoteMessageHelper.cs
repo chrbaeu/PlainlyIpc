@@ -49,7 +49,13 @@ internal static class RemoteMessageHelper
                 if (interfaceType is null) { throw new RemoteTypeException(interfaceTypeName, $"Type '{interfaceTypeName}' not found."); }
                 var methodName = memoryStream.ReadUtf8String();
                 var parameters = memoryStream.ReadArrayArray();
-                var genericArguments = new Type[memoryStream.ReadInt()];
+                int genericArgumentCount = memoryStream.ReadInt();
+                if (genericArgumentCount < 0 || genericArgumentCount > ushort.MaxValue ||
+                    genericArgumentCount > memoryStream.Length - memoryStream.Position)
+                {
+                    throw new InvalidDataException("Invalid generic argument count.");
+                }
+                var genericArguments = new Type[genericArgumentCount];
                 for (int i = 0; i < genericArguments.Length; i++)
                 {
                     var typeName = memoryStream.ReadUtf8String();

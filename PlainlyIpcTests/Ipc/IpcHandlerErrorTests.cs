@@ -108,6 +108,22 @@ internal sealed class IpcHandlerErrorTests
     }
 
     [Test]
+    [Arguments(-1, 0)]
+    [Arguments(2, 1)]
+    [Arguments(65536, 65536)]
+    public async Task RejectsInvalidGenericArgumentCount(int count, int remainingBytes)
+    {
+        var call = new RemoteCall(Guid.NewGuid(), typeof(IRpcTestService), nameof(IRpcTestService.GetTask), [], []);
+        var bytes = call.AsBytes();
+        // With no generic arguments the count is the last field.
+        BitConverter.GetBytes(count).CopyTo(bytes, bytes.Length - sizeof(int));
+        Array.Resize(ref bytes, bytes.Length + remainingBytes);
+        BitConverter.GetBytes(bytes.LongLength).CopyTo(bytes, 0);
+
+        await Assert.That(() => { RemoteMessageHelper.FromBytes(bytes); }).Throws<InvalidDataException>();
+    }
+
+    [Test]
     public async Task RejectsMethodsOutsideRegisteredInterface()
     {
         var call = new RemoteCall(Guid.NewGuid(), typeof(IRpcTestService), nameof(object.ToString), [], []);
