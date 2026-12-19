@@ -51,7 +51,7 @@ internal sealed class ProxyIncrementalTests
     [Arguments("T Get<T>() where T : class;", "T Get<T>() where T : class, new();")]
     public async Task RegeneratesOnlyChangedProxy(string before, string after)
     {
-        static string Source(string methods) => "#nullable enable\n" + Contracts.Replace("int Read(int id); void Save();", methods);
+        static string Source(string methods) => "#nullable enable\n" + Contracts.Replace("int Read(int id); void Save();", methods, StringComparison.Ordinal);
         var first = GeneratorTestHelper.RunIncremental(Source(before));
         var second = GeneratorTestHelper.RunIncremental(Source(after), first.Driver);
         var outputs = ProxyOutputs(second.Result);
@@ -108,7 +108,7 @@ internal sealed class ProxyIncrementalTests
         await GeneratorTestHelper.AssertDiagnostic(first.Result, "PIPC001", "Run");
         await Assert.That(first.Result.GeneratedSources.Any(s => s.HintName == "IService.g.cs")).IsFalse();
 
-        var second = GeneratorTestHelper.RunIncremental(source.Replace("ValueTask", "Task"), first.Driver);
+        var second = GeneratorTestHelper.RunIncremental(source.Replace("ValueTask", "Task", StringComparison.Ordinal), first.Driver);
         await Assert.That(second.Result.Diagnostics.Length).IsEqualTo(0);
         await Assert.That(second.Result.GeneratedSources.Any(s => s.HintName == "IService.g.cs")).IsTrue();
 

@@ -161,7 +161,7 @@ dotnet_diagnostic.CA1510.severity = none
 dotnet_diagnostic.CA1513.severity = none
 
 # Test and console entry points can use the default await behavior.
-[{PlainlyIpc.Tests,PlainlyIpc.ChatDemo}/**.cs]
+[{PlainlyIpc.Tests,PlainlyIpc.SourceGenerator.Tests,PlainlyIpc.ChatDemo}/**.cs]
 dotnet_diagnostic.CA2007.severity = none
 
 ###############################

@@ -4,24 +4,34 @@
     <TargetFramework>netstandard2.0</TargetFramework>
     <LangVersion>15.0</LangVersion>
     <Nullable>enable</Nullable>
-    <Deterministic>true</Deterministic>
     <AnalysisMode>all</AnalysisMode>
-    <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+
+  <PropertyGroup>
     <Title>PlainlyIpc.SourceGenerator</Title>
     <PackageId>Chriffizient.PlainlyIpc.SourceGenerator</PackageId>
     <Version>0.9.0</Version>
+    <Description>Incremental source generator for strongly typed RPC proxies with PlainlyIpc.</Description>
+    <Authors>Christian Bäumlisberger</Authors>
+    <Copyright>Christian Bäumlisberger</Copyright>
+    <PackageTags>IPC RPC SourceGenerator Roslyn NamedPipe TCP</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageIcon>icon.png</PackageIcon>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <Description>SourceGenerator for PlainlyIpc</Description>
-    <PackageProjectUrl>https://github.com/chrbaeu/PlainlyIpc</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/chrbaeu/PlainlyIpc</RepositoryUrl>    
-    <Authors>Christian Bäumlisberger</Authors>
-    <Copyright>Christian Bäumlisberger</Copyright>
-    <PathMap>$(MSBuildProjectDirectory)=C:\</PathMap>
+    <RepositoryUrl>https://github.com/chrbaeu/PlainlyIpc</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
+    <PackageProjectUrl>$(RepositoryUrl)</PackageProjectUrl>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
+    <ContinuousIntegrationBuild Condition="'$(Configuration)' == 'Release'">true</ContinuousIntegrationBuild>
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+  </PropertyGroup>
+
+  <PropertyGroup>
     <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
     <NoWarn>$(NoWarn);RS2008</NoWarn>
     <IsRoslynComponent>true</IsRoslynComponent>
@@ -35,28 +45,19 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="icon.png">
-      <PackagePath>\</PackagePath>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <Pack>True</Pack>
-    </Content>
-    <Content Include="README.md">
-      <PackagePath>\</PackagePath>
-      <Pack>True</Pack>
-    </Content>
+    <Content Include="icon.png" Pack="true" PackagePath="\" />
+    <None Update="README.md" Pack="true" PackagePath="\" />
     <None Include="$(OutputPath)PlainlyIpc.SourceGenerator.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" Version="5.3.0">
-      <PrivateAssets>all</PrivateAssets>
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-    </PackageReference>
+    <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" Version="5.13.0"
+                      PrivateAssets="all"
+                      IncludeAssets="runtime; build; native; contentfiles; analyzers; buildtransitive" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" PrivateAssets="all" />
-    <PackageReference Include="Polyfill" Version="10.3.0">
-      <PrivateAssets>all</PrivateAssets>
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-    </PackageReference>
+    <PackageReference Include="Polyfill" Version="12.0.0"
+                      PrivateAssets="all"
+                      IncludeAssets="runtime; build; native; contentfiles; analyzers; buildtransitive" />
   </ItemGroup>
 
 </Project>

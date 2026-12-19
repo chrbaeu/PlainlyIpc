@@ -41,7 +41,8 @@ internal static class GeneratorTestHelper
         await Assert.That(location.IsInSource).IsTrue();
         if (identifier is not null)
         {
-            await Assert.That(location.SourceTree!.GetText().ToString(location.SourceSpan)).IsEqualTo(identifier);
+            var text = await location.SourceTree!.GetTextAsync();
+            await Assert.That(text.ToString(location.SourceSpan)).IsEqualTo(identifier);
         }
     }
 

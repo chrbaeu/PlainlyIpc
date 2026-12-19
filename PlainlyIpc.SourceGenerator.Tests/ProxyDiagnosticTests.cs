@@ -78,7 +78,7 @@ internal sealed class ProxyDiagnosticTests
 
         var ids = result.Diagnostics.Select(d => d.Id).Order();
         await Assert.That(ids.SequenceEqual(["PIPC001", "PIPC002", "PIPC002"])).IsTrue();
-        var names = result.GeneratedSources.Select(s => s.HintName);
+        var names = result.GeneratedSources.Select(s => s.HintName).ToArray();
         await Assert.That(names.Contains("IGood.g.cs")).IsTrue();
         await Assert.That(names.Contains("IBad.g.cs")).IsFalse();
     }
