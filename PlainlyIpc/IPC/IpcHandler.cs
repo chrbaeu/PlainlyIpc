@@ -18,7 +18,7 @@ public sealed class IpcHandler : IIpcHandler
     private bool isDisposed;
 
     /// <summary>
-    /// Timeout for remote calls.
+    /// RPC response timeout. Starts after sending completes.
     /// </summary>
     public TimeSpan RemoteTimeout { get; set; } = TimeSpan.FromSeconds(10);
 

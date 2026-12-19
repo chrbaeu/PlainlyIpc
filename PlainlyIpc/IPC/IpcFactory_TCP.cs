@@ -60,6 +60,7 @@ public sealed partial class IpcFactory
     /// <summary>
     /// Creates a new IPC handler based on a TCP server.
     /// </summary>
+    /// <remarks>Server RPC calls go to all connected clients. The first result or error wins.</remarks>
     /// <param name="ipEndPoint">The IP endpoint.</param>
     /// <returns>The IPC handler instance.</returns>
     public Task<IIpcHandler> CreateTcpIpcServer(IPEndPoint ipEndPoint)
