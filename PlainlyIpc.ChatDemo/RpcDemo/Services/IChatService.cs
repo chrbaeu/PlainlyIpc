@@ -1,7 +1,7 @@
 ﻿namespace PlainlyIpc.ChatDemo.RpcDemo.Services;
 
 [PlainlyIpc.SourceGenerator.GenerateProxy]
-public interface IChatService
+internal interface IChatService
 {
     public Task SendMessage(string message);
 }
