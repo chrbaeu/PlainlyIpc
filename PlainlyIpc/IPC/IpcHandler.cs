@@ -1,6 +1,5 @@
 ﻿using PlainlyIpc.Rpc;
 using System.Collections.Concurrent;
-using System.Diagnostics;
 using System.Linq.Expressions;
 using System.Threading;
 
@@ -21,7 +20,7 @@ public sealed class IpcHandler : IIpcHandler
     /// <summary>
     /// Timeout for remote calls.
     /// </summary>
-    public TimeSpan RemoteTimeout { get; set; } = new TimeSpan(0, 0, 10);
+    public TimeSpan RemoteTimeout { get; set; } = TimeSpan.FromSeconds(10);
 
     /// <inheritdoc/>
     public event EventHandler<ErrorOccurredEventArgs>? ErrorOccurred;
@@ -90,24 +89,20 @@ public sealed class IpcHandler : IIpcHandler
 
     /// <inheritdoc/>
     public void RegisterService(Type type, object service)
+        => RegisterServiceCore(type, service, nameof(type));
+
+    /// <inheritdoc/>
+    public void RegisterService<TIService>(TIService service) where TIService : notnull
+        => RegisterServiceCore(typeof(TIService), service, nameof(service));
+
+    private void RegisterServiceCore(Type type, object service, string duplicateParamName)
     {
         if (isDisposed) { throw new ObjectDisposedException(nameof(IpcHandler)); }
         if (type is null) { throw new ArgumentNullException(nameof(type)); }
         if (service is null) { throw new ArgumentNullException(nameof(service)); }
         if (!serviceDict.TryAdd(type, service))
         {
-            throw new ArgumentException($"A service for type '{type.FullName}' is already registered.", nameof(type));
-        }
-    }
-
-    /// <inheritdoc/>
-    public void RegisterService<TIService>(TIService service) where TIService : notnull
-    {
-        if (isDisposed) { throw new ObjectDisposedException(nameof(IpcHandler)); }
-        if (service is null) { throw new ArgumentNullException(nameof(service)); }
-        if (!serviceDict.TryAdd(typeof(TIService), service))
-        {
-            throw new ArgumentException($"A service for type '{typeof(TIService).FullName}' is already registered.", nameof(service));
+            throw new ArgumentException($"A service for type '{type.FullName}' is already registered.", duplicateParamName);
         }
     }
 
@@ -157,31 +152,19 @@ public sealed class IpcHandler : IIpcHandler
 
     private async Task<TResult> ExecuteRemote<TIRemoteService, TResult>(Expression func)
     {
-        Debug.WriteLine("#>ExecuteRemote");
         RemoteCall remoteCall = RemoteMessageHelper.FromCall(typeof(TIRemoteService), func, objectConverter);
         TaskCompletionSource<RemoteResult> resultTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
         if (!tcsDict.TryAdd(remoteCall.Uuid, resultTcs))
         {
             throw new InvalidOperationException($"A remote call with UUID '{remoteCall.Uuid}' is already pending.");
         }
+        RemoteResult result;
         try
         {
-            Debug.WriteLine("#>ExecuteRemote>SendCall");
             await ipcSender.SendMessageAsync(IpcMessageType.RemoteMessage, remoteCall.AsBytes()).ConfigureAwait(false);
-            Debug.WriteLine("#>ExecuteRemote>Call sent");
-            Debug.WriteLine("#>ExecuteRemote>Wait for result");
-            await resultTcs.Task.WaitAsync(RemoteTimeout).ConfigureAwait(false);
-            Debug.WriteLine("#>ExecuteRemote>Got result");
+            result = await resultTcs.Task.WaitAsync(RemoteTimeout).ConfigureAwait(false);
         }
-        catch (RemoteException)
-        {
-            throw;
-        }
-        catch (TimeoutException)
-        {
-            throw;
-        }
-        catch (Exception e)
+        catch (Exception e) when (e is not RemoteException and not TimeoutException)
         {
             throw new RemoteException("Unexpected error", e);
         }
@@ -190,8 +173,7 @@ public sealed class IpcHandler : IIpcHandler
             tcsDict.TryRemove(remoteCall.Uuid, out _);
         }
 
-        Debug.WriteLine("#>ExecuteRemote>Deserialize");
-        return objectConverter.Deserialize<TResult>(resultTcs.Task.GetAwaiter().GetResult().ResultData)!;
+        return objectConverter.Deserialize<TResult>(result.ResultData)!;
     }
 
     private async void Receiver_MessageReceived(object? sender, IpcMessageReceivedEventArgs e)
@@ -218,7 +200,6 @@ public sealed class IpcHandler : IIpcHandler
 
     private async Task ProcessMessageAsync(IpcMessageReceivedEventArgs e)
     {
-        Debug.WriteLine("#>Receiver_MessageReceived");
         if (e.MsgType != IpcMessageType.RemoteMessage)
         {
             MessageReceived?.Invoke(this, e);
