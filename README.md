@@ -72,7 +72,7 @@ await client.SendStringAsync("Hello World!");
 
 Console.ReadKey();
 ```
-Additional usage examples can be found in the sample project "PlainlyIpcChatDemo" and the tests in the "PlainlyIpcTests" project.
+Additional usage examples can be found in the sample project "PlainlyIpc.ChatDemo" and the tests in the "PlainlyIpc.Tests" project.
 
 To make the `ExecuteRemote` functionality of `IIpcHandler` easier to use, you can generate proxy classes for RPC interfaces automatically.
 

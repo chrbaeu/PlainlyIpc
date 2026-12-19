@@ -1,3 +1,3 @@
 ﻿using System.Runtime.CompilerServices;
 
-[assembly: InternalsVisibleTo("PlainlyIpcTests")]
+[assembly: InternalsVisibleTo("PlainlyIpc.Tests")]
