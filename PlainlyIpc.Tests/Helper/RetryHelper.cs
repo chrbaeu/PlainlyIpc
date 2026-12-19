@@ -2,7 +2,7 @@
 
 namespace PlainlyIpc.Tests.Helper;
 
-internal class RetryHelper
+internal static class RetryHelper
 {
     public static async Task<bool> WaitUntilWithTimeoutAsync(Func<bool> condition, bool expectedValue = true, TimeSpan? timeout = null)
     {

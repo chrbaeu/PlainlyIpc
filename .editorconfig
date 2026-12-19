@@ -7,7 +7,7 @@
 indent_style = space
 
 # XML project files
-[*.{csproj,vbproj,vcxproj,vcxproj.filters,proj,projitems,shproj}]
+[*.{csproj,vbproj,vcxproj,vcxproj.filters,proj,projitems,shproj,slnx}]
 indent_size = 2
 
 # XML config files
@@ -159,6 +159,14 @@ dotnet_diagnostic.CA1510.severity = none
 
 # CA1513: Use ObjectDisposedException throw helper
 dotnet_diagnostic.CA1513.severity = none
+
+# Test and console entry points can use the default await behavior.
+[{PlainlyIpc.Tests,PlainlyIpc.ChatDemo}/**.cs]
+dotnet_diagnostic.CA2007.severity = none
+
+# These tests exercise both synchronous and asynchronous RPC proxy methods.
+[PlainlyIpc.Tests/Rpc/RpcTestServiceProxy{Np,Tcp}Test.cs]
+dotnet_diagnostic.CA1849.severity = none
 
 ###############################
 # VB Coding Conventions       #

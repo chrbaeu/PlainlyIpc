@@ -1,6 +1,6 @@
 ﻿namespace PlainlyIpc.Tests.Converter;
 
-public class JsonConverterTests
+internal sealed class JsonConverterTests
 {
     private readonly JsonObjectConverter converter = new();
 
@@ -26,7 +26,7 @@ public class JsonConverterTests
         List<TestDataModel>? deserialized = converter.Deserialize<List<TestDataModel>>(serialized);
         await Assert.That(deserialized).IsEquivalentTo(TestData.TestDataModels);
 
-        deserialized = converter.Deserialize(serialized, typeof(List<TestDataModel>)) as List<TestDataModel>;
+        deserialized = converter.Deserialize(serialized, TestData.TestDataModels.GetType()) as List<TestDataModel>;
         await Assert.That(deserialized).IsEquivalentTo(TestData.TestDataModels);
     }
 
@@ -38,7 +38,7 @@ public class JsonConverterTests
         Dictionary<string, long>? deserialized = converter.Deserialize<Dictionary<string, long>>(serialized);
         await Assert.That(deserialized).IsEquivalentTo(TestData.Dict);
 
-        deserialized = converter.Deserialize(serialized, typeof(Dictionary<string, long>)) as Dictionary<string, long>;
+        deserialized = converter.Deserialize(serialized, TestData.Dict.GetType()) as Dictionary<string, long>;
         await Assert.That(deserialized).IsEquivalentTo(TestData.Dict);
     }
 
@@ -51,7 +51,7 @@ public class JsonConverterTests
         T? deserialized = converter.Deserialize<T>(serialized);
         await Assert.That(deserialized).IsEqualTo(data);
 
-        deserialized = converter.Deserialize(serialized, typeof(T)) as T;
+        deserialized = converter.Deserialize(serialized, data.GetType()) as T;
         await Assert.That(deserialized).IsEqualTo(data);
     }
 }

@@ -5,7 +5,7 @@ using System.Security.Principal;
 
 namespace PlainlyIpc.Tests.NamedPipe;
 
-public class NamedPipeTest
+internal sealed class NamedPipeTest
 {
     private readonly string namedPipeName = ConnectionAddressFactory.GetNamedPipeName();
 

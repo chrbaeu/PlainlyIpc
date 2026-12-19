@@ -17,7 +17,9 @@ internal static class NamedPipeIpcDemo
             var myAddress = $"np-ipc-chat";
             Console.WriteLine($"Server name/address: {myAddress}");
 #if NET8_0_OR_GREATER
-            ipcHandler = await ipcFactory.CreateNamedPipeIpcServer(myAddress, null);
+            ipcHandler = OperatingSystem.IsWindows()
+                ? await ipcFactory.CreateNamedPipeIpcServer(myAddress, null)
+                : await ipcFactory.CreateNamedPipeIpcServer(myAddress);
 #else
             ipcHandler = await ipcFactory.CreateNamedPipeIpcServer(myAddress);
 #endif

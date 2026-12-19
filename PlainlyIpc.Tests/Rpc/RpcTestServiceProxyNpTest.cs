@@ -2,7 +2,7 @@
 
 namespace PlainlyIpc.Tests.Rpc;
 
-public class RpcTestServiceProxyNpTest
+internal sealed class RpcTestServiceProxyNpTest
 {
     private readonly string namedPipeName = ConnectionAddressFactory.GetNamedPipeName();
     private IIpcHandler server = null!;

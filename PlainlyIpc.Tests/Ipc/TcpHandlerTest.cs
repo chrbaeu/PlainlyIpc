@@ -3,7 +3,7 @@ using System.Net;
 
 namespace PlainlyIpc.Tests.Ipc;
 
-public class TcpHandlerTest
+internal sealed class TcpHandlerTest
 {
     private readonly IPEndPoint ipEndPoint = ConnectionAddressFactory.GetIpEndPoint();
     private readonly IpcFactory ipcFactory = new();

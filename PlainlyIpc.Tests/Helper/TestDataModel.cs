@@ -2,7 +2,7 @@
 
 
 [Serializable]
-public record TestDataModel : ITestDataModel
+internal sealed record TestDataModel : ITestDataModel
 {
     public string FirstName { get; set; } = "";
     public string LastName { get; set; } = "";

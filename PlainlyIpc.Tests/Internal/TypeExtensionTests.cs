@@ -1,6 +1,6 @@
 ﻿namespace PlainlyIpc.Tests.Internal;
 
-public class TypeExtensionsTests
+internal sealed class TypeExtensionsTests
 {
     [Test]
     [Arguments("InvalidType")]

@@ -19,7 +19,7 @@ internal sealed class FrameReceiverTests
         var receiving = FrameReceiver.ReceiveAsync(server, _ => { }, e => errors.Add(e.ErrorCode), () => { }, cancellation.Token);
 #pragma warning restore CA2025
 
-        if (cancel) { cancellation.Cancel(); }
+        if (cancel) { await cancellation.CancelAsync(); }
         await server.DisposeAsync();
         await receiving.WaitAsync(TimeSpan.FromSeconds(5));
 

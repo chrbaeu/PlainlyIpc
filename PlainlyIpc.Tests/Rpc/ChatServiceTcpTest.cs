@@ -3,7 +3,7 @@ using System.Net;
 
 namespace PlainlyIpc.Tests.Rpc;
 
-public class ChatServiceTcpTest
+internal sealed class ChatServiceTcpTest
 {
     private readonly IPEndPoint ipEndPoint = ConnectionAddressFactory.GetIpEndPoint();
     private readonly TaskCompletionSource<string> tsc = new(TaskCreationOptions.RunContinuationsAsynchronously);

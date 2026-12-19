@@ -2,7 +2,7 @@
 
 namespace PlainlyIpc.Tests.Ipc;
 
-public class NamedPipeIpcHandlerTest
+internal sealed class NamedPipeIpcHandlerTest
 {
     private readonly string namedPipeName = ConnectionAddressFactory.GetNamedPipeName();
     private readonly IpcFactory ipcFactory = new();

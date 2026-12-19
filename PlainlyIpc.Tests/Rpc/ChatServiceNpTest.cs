@@ -2,7 +2,7 @@
 
 namespace PlainlyIpc.Tests.Rpc;
 
-public class ChatServiceNpTest
+internal sealed class ChatServiceNpTest
 {
     private readonly string namedPipeName = ConnectionAddressFactory.GetNamedPipeName();
     private readonly IpcFactory ipcFactory = new();

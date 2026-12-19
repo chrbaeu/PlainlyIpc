@@ -22,7 +22,7 @@ internal sealed class AsyncLockTests
         using var first = await gate.GetLockAsync();
         using CancellationTokenSource cancellation = new();
         var cancelled = gate.GetLockAsync(cancellation.Token);
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         await Assert.That(async () => { using var unexpected = await cancelled; }).Throws<OperationCanceledException>();
 
         first.Dispose();

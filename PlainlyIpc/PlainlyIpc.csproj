@@ -28,6 +28,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="PlainlyIpc.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Content Include="icon.png">
       <Pack>True</Pack>
       <PackagePath>\</PackagePath>

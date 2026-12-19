@@ -4,7 +4,7 @@ using System.Net.Sockets;
 
 namespace PlainlyIpc.Tests.Tcp;
 
-public class TcpTest
+internal sealed class TcpTest
 {
     private readonly IPEndPoint ipEndPoint = ConnectionAddressFactory.GetIpEndPoint();
 

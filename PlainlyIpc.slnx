@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path=".editorconfig" />
+  </Folder>
+  <Project Path="PlainlyIpc.ChatDemo/PlainlyIpc.ChatDemo.csproj" />
+  <Project Path="PlainlyIpc.SourceGenerator.Tests/PlainlyIpc.SourceGenerator.Tests.csproj" />
+  <Project Path="PlainlyIpc.SourceGenerator/PlainlyIpc.SourceGenerator.csproj" />
+  <Project Path="PlainlyIpc.Tests/PlainlyIpc.Tests.csproj" />
+  <Project Path="PlainlyIpc/PlainlyIpc.csproj" />
+</Solution>

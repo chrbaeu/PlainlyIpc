@@ -4,7 +4,7 @@ using System.Net;
 
 namespace PlainlyIpc.Tests.Rpc;
 
-public class RpcTestServiceProxyTcpTest
+internal sealed class RpcTestServiceProxyTcpTest
 {
     private readonly IPEndPoint ipEndPoint = ConnectionAddressFactory.GetIpEndPoint();
     private IIpcHandler server = null!;
